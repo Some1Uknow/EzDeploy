@@ -107,7 +107,10 @@ dist
 
 # Gatsby files
 .cache/
+.impeccable/qa/
 public
+!client/public/
+!client/public/*.svg
 
 # Vuepress build output
 .vuepress/dist

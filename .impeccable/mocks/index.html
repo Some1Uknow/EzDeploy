@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EzDeploy — Landing page concepts</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f5f5f5; color: #0a0a0a; }
+      header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 0 32px; background: rgba(255,255,255,.92); border-bottom: 1px solid #e5e5e5; backdrop-filter: blur(16px); }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.02em; }
+      .mark { display: grid; gap: 3px; width: 22px; }
+      .mark span { display: block; height: 3px; background: #0a0a0a; }
+      .mark span:nth-child(2) { width: 16px; }
+      .mark span:nth-child(3) { width: 11px; }
+      .hint { color: #666; font-size: 13px; }
+      main { width: min(1480px, calc(100% - 48px)); margin: 0 auto; padding: 56px 0 96px; }
+      .intro { max-width: 720px; margin-bottom: 40px; }
+      h1 { margin: 0 0 12px; font-size: clamp(32px, 4vw, 56px); letter-spacing: -.055em; line-height: 1; }
+      .intro p { margin: 0; color: #666; font-size: 17px; line-height: 1.6; }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+      article { overflow: hidden; background: white; border: 1px solid #dedede; border-radius: 12px; }
+      article.recommended { border-color: #0a0a0a; box-shadow: 0 0 0 1px #0a0a0a; }
+      .meta { min-height: 128px; padding: 20px; border-bottom: 1px solid #e5e5e5; }
+      .label { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
+      h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+      .badge { padding: 5px 8px; border-radius: 999px; background: #0a0a0a; color: white; font-size: 11px; font-weight: 650; }
+      .meta p { margin: 0; color: #666; font-size: 13px; line-height: 1.55; }
+      a.preview { display: block; background: #fafafa; }
+      img { display: block; width: 100%; height: auto; transition: transform .25s ease; }
+      a.preview:hover img { transform: scale(1.012); }
+      .open { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; color: #0a0a0a; text-decoration: none; border-top: 1px solid #e5e5e5; font-size: 13px; font-weight: 600; }
+      .note { margin-top: 24px; padding: 20px 24px; background: #0a0a0a; color: white; border-radius: 12px; font-size: 14px; line-height: 1.6; }
+      @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } .meta { min-height: auto; } }
+      @media (max-width: 640px) { header { padding: 0 18px; } .hint { display: none; } main { width: min(100% - 28px, 1480px); padding-top: 36px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>EzDeploy concepts</div>
+      <div class="hint">Click any image for the full-resolution version</div>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>Choose the landing-page structure.</h1>
+        <p>All three use the same monochrome EzDeploy visual system. You are choosing hierarchy and composition—not colors or branding.</p>
+      </section>
+      <section class="grid">
+        <article>
+          <div class="meta"><div class="label"><h2>A · Centered runway</h2></div><p>The clearest product demonstration and strongest centered hero. Slightly denser than the other options.</p></div>
+          <a class="preview" href="landing-centered-runway.png" target="_blank"><img src="landing-centered-runway.png" alt="Centered runway concept" /></a>
+          <a class="open" href="landing-centered-runway.png" target="_blank">Open full size <span>↗</span></a>
+        </article>
+        <article class="recommended">
+          <div class="meta"><div class="label"><h2>B · Editorial rail</h2><span class="badge">Recommended</span></div><p>The deepest minimalism and best first-viewport hierarchy, with the deployment lifecycle always visible.</p></div>
+          <a class="preview" href="landing-editorial-rail.png" target="_blank"><img src="landing-editorial-rail.png" alt="Editorial status rail concept" /></a>
+          <a class="open" href="landing-editorial-rail.png" target="_blank">Open full size <span>↗</span></a>
+        </article>
+        <article>
+          <div class="meta"><div class="label"><h2>C · Product canvas</h2></div><p>The strongest end-to-end workflow visualization, with a confident FAQ and closing call to action.</p></div>
+          <a class="preview" href="landing-product-canvas.png" target="_blank"><img src="landing-product-canvas.png" alt="Product-first grid canvas concept" /></a>
+          <a class="open" href="landing-product-canvas.png" target="_blank">Open full size <span>↗</span></a>
+        </article>
+      </section>
+      <div class="note">Suggested build: B as the foundation, with C’s repository → build → CloudFront canvas and FAQ section. Tell me A, B, C, or “recommended hybrid.”</div>
+    </main>
+  </body>
+</html>
