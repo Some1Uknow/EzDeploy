@@ -5,8 +5,22 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1749841016851,
+      "when": 1749840900000,
       "tag": "0000_young_ultimatum",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1786368000000,
+      "tag": "0001_public_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1786381200000,
+      "tag": "0002_serverless_beta",
       "breakpoints": true
     }
   ]

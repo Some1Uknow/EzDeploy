@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="940" viewBox="0 0 1440 940" role="img" aria-labelledby="title description" font-family="Arial">
+  <title id="title">EzDeploy high-level architecture</title>
+  <desc id="description">A user accesses the Next.js application on Vercel. Vercel integrates with GitHub and Neon, and calls an AWS API Gateway and Lambda control plane. Lambda launches one-shot Fargate builders, creates presigned uploads to private S3, and manages CloudFront distributions. EventBridge reconciles publishing and deletion.</desc>
+  <defs>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10Z" fill="#344054"/></marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10Z" fill="#c2410c"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10Z" fill="#7c3aed"/></marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10Z" fill="#047857"/></marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#101828" flood-opacity="0.08"/></filter>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif}.title{font-size:30px;font-weight:700;fill:#101828}.subtitle{font-size:15px;font-weight:400;fill:#667085}.node-title{font-size:17px;font-weight:700;fill:#101828}.node-copy{font-size:13px;font-weight:400;fill:#475467}.small{font-size:12px;font-weight:600;fill:#475467}.label{font-size:12px;font-weight:600;fill:#344054}.mono{font-family:Consolas,"Courier New",monospace;font-size:12px;font-weight:500;fill:#475467}.boundary{font-size:14px;font-weight:700;fill:#175cd3;letter-spacing:.04em}.card{stroke-width:2;filter:url(#shadow)}.flow{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.flow-dash{fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:7 7}.tag{font-size:11px;font-weight:700;letter-spacing:.05em}
+    </style>
+  </defs>
+
+  <rect width="1440" height="940" fill="#f8fafc"/>
+  <text x="60" y="55" class="title">EzDeploy · high-level architecture</text>
+  <text x="60" y="82" class="subtitle">Static GitHub projects in; isolated CloudFront deployments out. Compute runs only when work exists.</text>
+
+  <!-- People and managed services -->
+  <rect x="60" y="150" width="210" height="120" rx="14" fill="#fff7ed" stroke="#fb923c" class="card"/>
+  <circle cx="102" cy="196" r="17" fill="#fed7aa" stroke="#c2410c" stroke-width="2"/>
+  <path d="M76 241c5-22 17-33 26-33s21 11 26 33" fill="none" stroke="#c2410c" stroke-width="3" stroke-linecap="round"/>
+  <text x="145" y="190" class="node-title">User</text>
+  <text x="145" y="214" class="node-copy">Sign in · deploy</text>
+  <text x="145" y="234" class="node-copy">watch logs · open site</text>
+
+  <rect x="360" y="125" width="360" height="180" rx="14" fill="#ffffff" stroke="#344054" class="card"/>
+  <rect x="384" y="149" width="78" height="25" rx="6" fill="#101828"/>
+  <text x="423" y="166" text-anchor="middle" class="tag" fill="#ffffff">VERCEL</text>
+  <text x="384" y="205" class="node-title">Next.js application</text>
+  <text x="384" y="231" class="node-copy">Better Auth · GitHub discovery</text>
+  <text x="384" y="253" class="node-copy">Compatibility checks · deployment dashboard</text>
+  <text x="384" y="278" class="mono">same-origin /api gateway</text>
+
+  <rect x="1045" y="112" width="295" height="95" rx="14" fill="#ffffff" stroke="#667085" class="card"/>
+  <circle cx="1082" cy="159" r="18" fill="#101828"/>
+  <path d="M1073 160c-2-11 17-13 18-2 1 7-6 8-7 13m-8-12c-3-7 2-13 8-13m-10 26c3-2 6-2 9 0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <text x="1115" y="153" class="node-title">GitHub</text>
+  <text x="1115" y="177" class="node-copy">OAuth · public repositories</text>
+
+  <rect x="1045" y="235" width="295" height="95" rx="14" fill="#ffffff" stroke="#16a34a" class="card"/>
+  <path d="M1064 276c0-12 36-12 36 0v18c0 12-36 12-36 0z" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <ellipse cx="1082" cy="276" rx="18" ry="6" fill="#bbf7d0" stroke="#15803d" stroke-width="2"/>
+  <text x="1115" y="276" class="node-title">Neon Postgres</text>
+  <text x="1115" y="300" class="node-copy">Sessions · projects · logs · state</text>
+
+  <!-- AWS boundary -->
+  <rect x="330" y="375" width="1010" height="485" rx="22" fill="#eff6ff" stroke="#84adff" stroke-width="2" stroke-dasharray="9 7"/>
+  <rect x="360" y="356" width="385" height="38" rx="8" fill="#dbeafe" stroke="#84adff"/>
+  <text x="380" y="381" class="boundary">AWS · SERVERLESS BUILD &amp; DELIVERY PLANE</text>
+  <text x="1305" y="397" text-anchor="end" class="small" fill="#175cd3">ap-south-1 · CloudFront global</text>
+
+  <rect x="385" y="440" width="300" height="145" rx="14" fill="#ffffff" stroke="#2563eb" class="card"/>
+  <rect x="409" y="464" width="91" height="25" rx="6" fill="#dbeafe"/>
+  <text x="454" y="481" text-anchor="middle" class="tag" fill="#175cd3">CONTROL</text>
+  <text x="409" y="519" class="node-title">API Gateway + Lambda</text>
+  <text x="409" y="545" class="node-copy">Authorize · schedule · presign</text>
+  <text x="409" y="567" class="node-copy">publish · delete · reconcile</text>
+
+  <rect x="755" y="440" width="275" height="145" rx="14" fill="#ffffff" stroke="#7c3aed" class="card"/>
+  <rect x="779" y="464" width="72" height="25" rx="6" fill="#ede9fe"/>
+  <text x="815" y="481" text-anchor="middle" class="tag" fill="#6d28d9">BUILD</text>
+  <text x="779" y="519" class="node-title">ECS Fargate task</text>
+  <text x="779" y="545" class="node-copy">Clone · npm ci · npm run build</text>
+  <text x="779" y="567" class="node-copy">One task per build; exits afterward</text>
+
+  <rect x="1070" y="440" width="230" height="118" rx="14" fill="#ffffff" stroke="#2563eb" class="card"/>
+  <text x="1094" y="478" class="node-title">EventBridge</text>
+  <text x="1094" y="504" class="node-copy">Reconcile every 2 minutes</text>
+  <text x="1094" y="526" class="node-copy">Publish · safe deletion</text>
+
+  <rect x="385" y="665" width="300" height="130" rx="14" fill="#ffffff" stroke="#047857" class="card"/>
+  <rect x="409" y="689" width="76" height="25" rx="6" fill="#d1fae5"/>
+  <text x="447" y="706" text-anchor="middle" class="tag" fill="#047857">DELIVER</text>
+  <text x="409" y="744" class="node-title">CloudFront</text>
+  <text x="409" y="770" class="node-copy">One isolated distribution per project</text>
+
+  <rect x="755" y="665" width="275" height="130" rx="14" fill="#ffffff" stroke="#047857" class="card"/>
+  <rect x="779" y="689" width="74" height="25" rx="6" fill="#d1fae5"/>
+  <text x="816" y="706" text-anchor="middle" class="tag" fill="#047857">STORE</text>
+  <text x="779" y="744" class="node-title">Private S3 artifacts</text>
+  <text x="779" y="770" class="node-copy">Project prefixes · OAC-only reads</text>
+
+  <rect x="1070" y="665" width="230" height="130" rx="14" fill="#ffffff" stroke="#667085" class="card"/>
+  <text x="1094" y="704" class="node-title">Platform services</text>
+  <text x="1094" y="731" class="node-copy">ECR · Secrets Manager</text>
+  <text x="1094" y="753" class="node-copy">CloudWatch · AWS Budget</text>
+  <text x="1094" y="775" class="node-copy">IAM least privilege</text>
+
+  <!-- Control and data flows -->
+  <path d="M270 205H348" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="309" y="193" text-anchor="middle" class="label">use platform</text>
+
+  <path d="M720 167C835 128 920 137 1033 157" class="flow" stroke="#344054" marker-end="url(#arrow-ink)"/>
+  <text x="876" y="129" text-anchor="middle" class="label">OAuth + repository API</text>
+
+  <path d="M720 258C846 281 920 282 1033 282" class="flow" stroke="#047857" marker-end="url(#arrow-green)"/>
+  <text x="880" y="272" text-anchor="middle" class="label">sessions + metadata</text>
+
+  <path d="M540 305V425" class="flow" stroke="#2563eb" marker-end="url(#arrow-ink)"/>
+  <text x="553" y="349" class="label">verified request</text>
+
+  <path d="M685 490H743" class="flow" stroke="#7c3aed" marker-end="url(#arrow-purple)"/>
+  <text x="714" y="477" text-anchor="middle" class="label">RunTask</text>
+
+  <path d="M885 440C912 348 1040 337 1114 207" class="flow" stroke="#7c3aed" marker-end="url(#arrow-purple)"/>
+  <text x="986" y="346" text-anchor="middle" class="label">clone public repository</text>
+
+  <path d="M755 548H698" class="flow-dash" stroke="#7c3aed" marker-end="url(#arrow-purple)"/>
+  <text x="726" y="571" text-anchor="middle" class="label">scoped logs</text>
+
+  <path d="M893 585V653" class="flow" stroke="#047857" marker-end="url(#arrow-green)"/>
+  <text x="905" y="622" class="label">presigned PUT</text>
+
+  <path d="M535 585V653" class="flow" stroke="#2563eb" marker-end="url(#arrow-ink)"/>
+  <text x="548" y="622" class="label">create + inspect</text>
+
+  <path d="M755 730H697" class="flow" stroke="#047857" marker-end="url(#arrow-green)"/>
+  <text x="726" y="718" text-anchor="middle" class="label">OAC read</text>
+
+  <path d="M1070 500H1050V625H715V560H698" class="flow-dash" stroke="#2563eb" marker-end="url(#arrow-ink)"/>
+  <text x="865" y="643" text-anchor="middle" class="label">scheduled reconciliation</text>
+
+  <path d="M60 247C22 390 72 725 373 730" class="flow" stroke="#047857" marker-end="url(#arrow-green)"/>
+  <text x="78" y="509" class="label" transform="rotate(-78 78 509)">open published site</text>
+
+  <!-- Legend -->
+  <line x1="385" y1="895" x2="425" y2="895" class="flow" stroke="#c2410c" marker-end="url(#arrow-orange)"/>
+  <text x="438" y="900" class="small">User action</text>
+  <line x1="565" y1="895" x2="605" y2="895" class="flow" stroke="#2563eb" marker-end="url(#arrow-ink)"/>
+  <text x="618" y="900" class="small">Control plane</text>
+  <line x1="760" y1="895" x2="800" y2="895" class="flow" stroke="#7c3aed" marker-end="url(#arrow-purple)"/>
+  <text x="813" y="900" class="small">Build traffic</text>
+  <line x1="945" y1="895" x2="985" y2="895" class="flow" stroke="#047857" marker-end="url(#arrow-green)"/>
+  <text x="998" y="900" class="small">Artifact delivery</text>
+</svg>

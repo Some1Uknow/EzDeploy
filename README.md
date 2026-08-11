@@ -1,594 +1,220 @@
+<div align="center">
+
 # EzDeploy
 
-**EzDeploy** is a modern, cloud-native deployment platform that enables seamless deployment of web applications directly from Git repositories. Built with a microservices architecture, EzDeploy automatically builds and deploys your projects to a scalable infrastructure.
+**Deploy public static web projects from GitHub to an isolated CloudFront URL.**
 
-## Demo Video - https://youtu.be/OkHAuKnk19s
+[Live beta](https://ezdeploy-prod.vercel.app) · [Deployment guide](infra/terraform/README.md) · [Report an issue](https://github.com/Some1Uknow/EzDeploy/issues)
 
-## 🚀 Features
+[![License: MIT](https://img.shields.io/badge/license-MIT-1d211c.svg)](LICENSE)
+[![Frontend: Vercel](https://img.shields.io/badge/frontend-Vercel-000000.svg)](https://ezdeploy-prod.vercel.app)
+[![Infrastructure: Terraform](https://img.shields.io/badge/infrastructure-Terraform-7b42bc.svg)](infra/terraform)
 
-- **One-Click Deployment**: Deploy any web application from a Git repository with a single API call
-- **Real-time Build Logs**: Monitor your deployment progress with live WebSocket connections
-- **Auto-Detection**: Automatically detects build outputs (dist, build, out, public directories)
-- **Subdomain Routing**: Each deployment gets its own subdomain for easy access
-- **Scalable Architecture**: Built on AWS ECS Fargate for automatic scaling
-- **S3 Static Hosting**: Deployed applications are served from AWS S3 with CloudFront-like proxy
-- **Redis Integration**: Real-time communication and logging via Redis pub/sub
+</div>
 
-## 🏗️ Architecture
+EzDeploy is a small, self-hostable deployment platform for static npm projects. It provides GitHub repository discovery, compatibility checks, isolated one-shot builds, live deployment progress, retained build logs, and a dedicated CloudFront distribution for every published project.
 
-EzDeploy consists of four main components:
+The current release is a **friends beta**, not a general-purpose Vercel replacement. It deliberately supports public repositories and static output only, with conservative build and account limits.
 
-### 1. API Server (`api-server/`)
-The main API gateway that handles deployment requests and manages the build pipeline.
+## What it does
 
-**Key Features:**
-- Express.js REST API for deployment requests
-- WebSocket server for real-time build logs
-- AWS ECS task orchestration
-- Redis pub/sub for log streaming
-- Environment validation and error handling
+- Discovers public GitHub repositories and explains whether each one is deployable.
+- Supports static output produced in `dist`, `build`, `out`, or `public`.
+- Runs each build in a fresh, unprivileged ECS Fargate task that exits afterward.
+- Streams real build events through queue, build, upload, and edge-publish phases.
+- Uploads artifacts through short-lived, file-scoped S3 URLs.
+- Publishes every project behind a private S3 origin and an isolated CloudFront hostname.
+- Scales the API and build control plane to zero when no work is running.
+- Manages the AWS stack with reviewable Terraform and a monthly budget alert.
 
-**Endpoints:**
-- `POST /project` - Deploy a new project
-- `GET /health` - Health check endpoint
-- `GET /debug` - Debug and configuration info
+## Try it
 
-### 2. Build Server (`build-server/`)
-A containerized build environment that clones, builds, and uploads projects.
+1. Open [ezdeploy-prod.vercel.app](https://ezdeploy-prod.vercel.app) and sign in with GitHub.
+2. Choose a repository marked **Ready**, or paste a public GitHub HTTPS URL.
+3. Start the deployment and follow the live queue → build → upload → edge-publish timeline.
+4. Open the generated `https://d….cloudfront.net` URL after CloudFront propagation completes.
 
-**Key Features:**
-- Docker-based build environment with Node.js 20
-- Git repository cloning
-- Automatic build detection (`npm install && npm run build`)
-- S3 upload with proper MIME types
-- Real-time log publishing to Redis
+A first CloudFront distribution commonly remains in **Edge publish** for several minutes; EzDeploy does not mark the site live until AWS reports the distribution as deployed. A paid domain is not required. The default Vercel hostname is sufficient for the frontend, OAuth callbacks, and a private beta.
 
-### 3. Web Client (`client/`)
-A modern Next.js frontend application that provides a user interface for managing deployments.
+## Supported projects
 
-**Technology Stack:**
-- **Frontend**: Next.js 15 with React 19 and TypeScript
-- **Styling**: Tailwind CSS v4 with responsive design
-- **Database**: PostgreSQL with Drizzle ORM
-- **Authentication**: Better Auth for secure user management
-- **Real-time**: Socket.IO client for live build monitoring
-- **Icons**: Lucide React for consistent iconography
+Every repository must have a root `package.json`, an `npm run build` script, and an `index.html` in one of the supported output directories.
 
-**Key Features:**
-- Modern, responsive user interface
-- Real-time deployment monitoring with WebSocket integration
-- Secure user authentication and session management
-- Database-driven deployment tracking and analytics
-- Interactive deployment form with validation
-- Live build logs and status updates
+| Project type | Expected output | Status |
+| --- | --- | --- |
+| Vite | `dist` | Ready |
+| Create React App | `build` | Ready |
+| Gatsby | `public` | Ready |
+| Astro static output | `dist` | Ready |
+| Parcel | `dist` | Ready |
+| SvelteKit with `adapter-static` | `build` | Ready |
+| Next.js with `output: "export"` | `out` | Ready |
+| Standard Next.js, Nuxt, or server-rendered SvelteKit | — | Blocked until configured for static output |
+| Monorepos | — | Blocked; root app selection is not supported yet |
+| Unrecognized custom npm builds | `dist`, `build`, `out`, or `public` | Blocked until EzDeploy can verify the output contract |
 
-**Pages & Components:**
-- **Landing Page**: Modern hero section with features showcase and call-to-action
-- **Deploy Page**: Interactive deployment form with real-time build monitoring
-- **Authentication**: Secure sign-in/sign-up with Better Auth integration
-- **Documentation**: Comprehensive API and usage documentation
-- **Dashboard**: Analytics and deployment management interface
-- **Architecture View**: Interactive system architecture visualization
+Server-side rendering, private repositories, runtime project secrets, and long-running application servers are not supported by this beta.
 
-### 4. S3 Reverse Proxy (`s3-reverse-proxy/`)
-A lightweight proxy server that routes subdomain requests to the appropriate S3 objects.
+## Architecture
 
-**Key Features:**
-- Subdomain-based routing
-- S3 static file serving
-- Automatic `index.html` resolution
-- Express.js with http-proxy middleware
+![High-level EzDeploy architecture showing Vercel, GitHub, Neon, API Gateway, Lambda, Fargate, S3, CloudFront, and EventBridge](.github/assets/ezdeploy-architecture.svg)
 
-## 📋 Prerequisites
+The diagram is maintained as an editable [Excalidraw source](.github/assets/ezdeploy-architecture.excalidraw).
 
-Before setting up EzDeploy, ensure you have:
+### Deployment flow
 
-- **AWS Account** with the following services configured:
-  - ECS Cluster with Fargate tasks
-  - S3 bucket for static file hosting
-  - VPC with subnets and security groups
-- **Redis Instance** (AWS ElastiCache or external)
-- **PostgreSQL Database** (for user management and deployment tracking)
-- **Docker** (for building the build-server image)
-- **Node.js 18+** for running the services
+1. **Authenticate:** Better Auth handles the user session on Vercel. GitHub OAuth is used only for identity and public repository discovery.
+2. **Authorize:** Same-origin Next.js routes verify the session, then call API Gateway with a server-only internal key and the verified user ID.
+3. **Schedule:** Lambda records a queued project state in Neon and starts one ECS Fargate task through `RunTask`. “Queue” is a visible lifecycle state, not a separate SQS service.
+4. **Build:** The task clones the public repository, runs `npm ci` when `package-lock.json` exists or `npm install` otherwise, executes `npm run build`, and exits on success, failure, or timeout. Other package-manager lockfiles are not supported yet.
+5. **Report:** The worker sends logs through a short-lived token scoped to that project. It has no AWS task role.
+6. **Upload:** Lambda issues exact, five-minute presigned S3 URLs. The worker uploads only the validated static files.
+7. **Publish:** Lambda creates a CloudFront distribution whose origin is the project's prefix in a private S3 bucket.
+8. **Reconcile:** EventBridge invokes Lambda every two minutes to finish CloudFront publication and asynchronous deletion.
 
-## 🛠️ Installation & Setup
+The frontend, API Gateway, and Lambda have no always-on compute. Fargate exists only while a build runs. Neon data, S3 artifacts, ECR images, and CloudFront distributions remain persistent until removed. Project deletion removes the S3 prefix first, then disables and deletes CloudFront asynchronously through the reconciler.
 
-### 1. Clone the Repository
+## Security model
+
+- Browser requests never receive AWS credentials, `INTERNAL_API_KEY`, or `BUILD_SIGNING_SECRET`.
+- Browser project operations pass through authenticated same-origin Next.js routes.
+- API Gateway deployment routes require the internal server-to-server credential.
+- Build callbacks use expiring tokens scoped to one project and one capability.
+- The build task has no AWS task role and cannot call AWS APIs directly.
+- Repository URLs accept canonical public `https://github.com/owner/repository` locations only.
+- File paths, content types, per-file size, total output, and file count are validated before upload.
+- S3 blocks public access; CloudFront reads only project artifact prefixes through Origin Access Control.
+- API throttling, short CloudWatch retention, ECR scanning, and an AWS Budget constrain beta risk.
+
+The dashboard retains the newest 2,000 build events per project until that project is deleted. Infrastructure request logs are retained in CloudWatch for 14 days.
+
+See [SECURITY.md](SECURITY.md) if you need to report a vulnerability. Do not open a public issue containing credentials or an exploitable security report.
+
+## Repository structure
+
+| Path | Responsibility |
+| --- | --- |
+| [`client/`](client) | Next.js 16 UI, Better Auth, GitHub discovery, compatibility checks, and authenticated backend gateway |
+| [`api-server/`](api-server) | Lambda-compatible Express API, deployment state machine, Neon access, and AWS service adapters |
+| [`build-server/`](build-server) | Minimal one-shot build worker and artifact uploader |
+| [`infra/terraform/`](infra/terraform) | VPC, IAM, Lambda, API Gateway, ECS, ECR, S3, CloudFront controls, logs, secrets, and budget |
+| [`s3-reverse-proxy/`](s3-reverse-proxy) | Reserved for a future custom-domain mode; not deployed by the serverless beta |
+
+## Local development
+
+### Prerequisites
+
+- Node.js 22 or newer
+- npm
+- PostgreSQL or a Neon pooled connection string
+- Docker for verifying the build worker
+- Terraform 1.10+ and AWS CLI v2 for infrastructure work
+
+### Install
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Some1Uknow/EzDeploy.git
 cd EzDeploy
+
+npm --prefix client ci
+npm --prefix api-server ci
+npm --prefix build-server ci
 ```
 
-### 2. Environment Configuration
-
-Create `.env` files for each service:
-
-#### API Server Environment (`.env`)
-```env
-# Redis Configuration
-REDIS_KEY=redis://your-redis-connection-string
-
-# AWS ECS Configuration
-REGION=ap-southeast-2
-ACCESS_KEY=your-aws-access-key
-SECRET_ACCESS=your-aws-secret-key
-
-# S3 Configuration
-S3_BUCKET=your-s3-bucket-name
-S3_ACCESS_KEY=your-s3-access-key
-S3_SECRET_ACCESS_KEY=your-s3-secret-key
-S3_REGION=ap-southeast-2
-
-# Server Configuration
-PORT=9000
-SOCKET_PORT=9999
-```
-
-#### Build Server Environment
-The build server receives environment variables through ECS task overrides:
-- `GIT_REPOSITORY__URL` - Git repository URL to clone
-- `PROJECT_ID` - Unique project identifier
-- `REDIS_KEY` - Redis connection string
-- `S3_BUCKET` - S3 bucket name
-- `S3_ACCESS_KEY` - S3 access key
-- `S3_SECRET_ACCESS_KEY` - S3 secret key
-- `S3_REGION` - S3 region
-
-#### S3 Reverse Proxy Environment
-```env
-# Add any specific configuration for the proxy
-PORT=8000
-```
-
-#### Web Client Environment (`.env.local`)
-```env
-# Database Configuration
-DATABASE_URL=postgresql://username:password@localhost:5432/ezdeploy
-
-# Authentication
-AUTH_SECRET=your-auth-secret-key
-
-# API Configuration
-NEXT_PUBLIC_API_URL=http://localhost:9000
-NEXT_PUBLIC_SOCKET_URL=http://localhost:9999
-```
-
-### 3. AWS Infrastructure Setup
-
-#### ECS Cluster Configuration
-Update the ECS configuration in `api-server/index.js`:
-
-```javascript
-const config = {
-  CLUSTER: "arn:aws:ecs:your-region:your-account:cluster/your-cluster",
-  TASK: "arn:aws:ecs:your-region:your-account:task-definition/your-task",
-};
-```
-
-#### Network Configuration
-Update the network configuration with your VPC subnets and security groups:
-
-```javascript
-networkConfiguration: {
-  awsvpcConfiguration: {
-    assignPublicIp: "ENABLED",
-    subnets: [
-      "subnet-xxxxxxx",
-      "subnet-yyyyyyy",
-      "subnet-zzzzzzz",
-    ],
-    securityGroups: ["sg-xxxxxxx"],
-  },
-}
-```
-
-### 4. Build and Deploy Build Server
+Copy the checked examples and replace every example value:
 
 ```bash
-cd build-server
-docker build -t your-registry/ezdeploy-builder .
-docker push your-registry/ezdeploy-builder
+cp client/.env.example client/.env.local
+cp api-server/.env.example api-server/.env
 ```
 
-Update your ECS task definition to use this image.
+`INTERNAL_API_KEY` must match in both files. `BETTER_AUTH_SECRET`, `INTERNAL_API_KEY`, and `BUILD_SIGNING_SECRET` must be independent, randomly generated values. Never commit either environment file.
 
-### 5. Install Dependencies and Start Services
+Create GitHub and Google OAuth applications for local development. Register `http://localhost:3000/api/auth/callback/github` and `http://localhost:3000/api/auth/callback/google` respectively. In production, replace the origin with the exact `BETTER_AUTH_URL`; preview and production hostnames are not interchangeable. See the [Better Auth provider options](https://better-auth.com/docs/reference/options) for the callback URL contract.
 
-#### API Server
-```bash
-cd api-server
-npm install
-node index.js
-```
-
-#### S3 Reverse Proxy
-```bash
-cd s3-reverse-proxy
-npm install
-node index.js
-```
-
-#### Web Client
-```bash
-cd client
-npm install
-# Set up environment variables
-copy .env.example .env.local
-# (Edit .env.local with your configuration)
-
-# Set up database
-npx drizzle-kit generate
-npx drizzle-kit push
-# Start development server
-npm run dev
-```
-
-The web client will be available at http://localhost:3000
-
-## 🚀 Usage
-
-### Accessing the Application
-
-1. **Web Interface**: Open http://localhost:3000 to access the EzDeploy dashboard
-2. **API Server**: Available at http://localhost:9000 for direct API calls
-3. **Deployed Projects**: Access via subdomain routing through the reverse proxy at http://project-name.localhost:8000
-
-### Deploying a Project
-
-Send a POST request to the API server, or use the web interface:
-
-**Option 1: Web Interface**
-1. Navigate to http://localhost:3000
-2. Sign in or create an account
-3. Use the deployment form to enter your Git repository URL
-4. Monitor the build progress in real-time
-
-**Option 2: Direct API Call**
+Apply the database migrations, then run the API and web app in separate terminals:
 
 ```bash
-curl -X POST http://localhost:9000/project \
-  -H "Content-Type: application/json" \
-  -d '{
-    "gitURL": "https://github.com/username/repository.git",
-    "slug": "my-project"
-  }'
+npm --prefix api-server run db:migrate
+npm --prefix api-server run dev
+npm --prefix client run dev
 ```
 
-**Response:**
-```json
-{
-  "status": "queued",
-  "data": {
-    "projectSlug": "my-project",
-    "url": "http://my-project.localhost:8000"
-  }
-}
-```
+The web app runs on `http://localhost:3000`; the example API configuration uses `http://localhost:9000`. A complete local deployment still requires valid AWS service configuration because the production workflow launches Fargate and publishes through CloudFront.
 
-### Monitoring Build Progress
+## Configuration
 
-**Option 1: Web Interface**
-The web client provides a real-time dashboard for monitoring deployments:
-- Navigate to the Deploy page after starting a deployment
-- View live build logs with automatic scrolling
-- See deployment status updates (queued, building, success, failed)
-- Access deployment URLs directly from the interface
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Client, API | Better Auth, users, projects, logs, and deployment state |
+| `BETTER_AUTH_URL` | Client | Exact public origin used by Better Auth |
+| `BETTER_AUTH_SECRET` | Client | Session signing secret |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client | Google sign-in; required by the current auth configuration |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Client | GitHub sign-in and repository discovery |
+| `BACKEND_URL` | Client | Server-only API Gateway base URL |
+| `INTERNAL_API_KEY` | Client, API | Authenticates the Next.js gateway to Lambda |
+| `BUILD_SIGNING_SECRET` | API | Signs short-lived worker callback tokens |
 
-**Option 2: WebSocket Connection**
-Connect to the WebSocket server to receive real-time build logs:
+AWS resource identifiers are supplied to Lambda by Terraform. Production database and application secrets belong in AWS Secrets Manager or Vercel environment variables—not in Terraform variables or state.
 
-```javascript
-const io = require('socket.io-client');
-const socket = io('http://localhost:9999');
+## Verification
 
-socket.on('connect', () => {
-  socket.emit('subscribe', 'logs:my-project');
-});
-
-socket.on('message', (data) => {
-  console.log('Build log:', data);
-});
-```
-
-### Testing the Deployment
-
-Use the provided test script or the web interface:
-
-**Option 1: Web Interface**
-1. Open http://localhost:3000
-2. Navigate to the Deploy page
-3. Enter a Git repository URL
-4. Monitor the real-time build progress
-
-**Option 2: Command Line Testing**
+Run the same bounded checks used before a release:
 
 ```bash
-cd api-server
-node test-deployment.js
+npm --prefix client run lint
+npm --prefix client test
+npm --prefix client run build
+
+npm --prefix api-server test
+npm --prefix api-server run package:lambda
+
+npm --prefix build-server test
+docker build -t ezdeploy-builder:beta-check build-server
+
+terraform -chdir=infra/terraform init -backend=false
+terraform -chdir=infra/terraform validate
 ```
 
-## 📁 Project Structure
+## Deploying your own instance
 
-```
-EzDeploy/
-├── api-server/
-│   ├── index.js              # Main API server
-│   ├── package.json          # Dependencies and scripts
-│   └── test-deployment.js    # Testing utility
-├── build-server/
-│   ├── script.js             # Build and upload logic
-│   ├── main.sh               # Git clone script
-│   ├── Dockerfile            # Container definition
-│   └── package.json          # Dependencies
-├── client/
-│   ├── src/
-│   │   ├── app/              # Next.js app directory
-│   │   │   ├── components/   # React components
-│   │   │   ├── deploy/       # Deployment page
-│   │   │   ├── documentation/# Documentation page
-│   │   │   └── signin/       # Authentication page
-│   │   └── db/               # Database schema and migrations
-│   ├── public/               # Static assets
-│   ├── package.json          # Frontend dependencies
-│   ├── next.config.ts        # Next.js configuration
-│   ├── drizzle.config.ts     # Database configuration
-│   └── README.md             # Frontend documentation
-├── s3-reverse-proxy/
-│   ├── index.js              # Proxy server
-│   └── package.json          # Dependencies
-└── README.md                 # This documentation
-```
+The infrastructure targets AWS `ap-south-1` by default. Follow the reviewed sequence in the [Terraform rollout guide](infra/terraform/README.md):
 
-## 🔧 Configuration
+1. verify the application, Lambda archive, and ARM64 builder image;
+2. authenticate with a dedicated temporary provisioning identity;
+3. inspect and approve the Terraform plan and budget;
+4. add runtime values to Secrets Manager and apply the Neon migrations;
+5. push the builder image to ECR;
+6. configure the server-only Vercel variables;
+7. perform deployment, publication, and deletion smoke tests.
 
-### Database Setup
+The default stack has no EC2 instance, NAT gateway, load balancer, Route 53 zone, or always-on Fargate service. The Terraform budget defaults to `$10/month`; it sends alerts and is not a hard spending cap. Actual cost depends on builds, public IPv4 time, requests, storage, logs, and CloudFront traffic.
 
-The web client requires a PostgreSQL database. Set up the database:
+## Beta limits
 
-1. **Create PostgreSQL Database**:
-```sql
-CREATE DATABASE ezdeploy;
-CREATE USER ezdeploy_user WITH PASSWORD 'your_password';
-GRANT ALL PRIVILEGES ON DATABASE ezdeploy TO ezdeploy_user;
-```
+- Public GitHub repositories only
+- Static applications only
+- 15-minute build timeout
+- 500 MB total build output
+- 25 MB maximum per file
+- 10,000 output files
+- 3 concurrent deployments and 200 stored project records per signed-in user
+- 90 active or published projects across the beta
 
-2. **Configure Database URL**:
-Update your `.env.local` file in the client directory:
-```env
-DATABASE_URL="postgresql://ezdeploy_user:your_password@localhost:5432/ezdeploy"
-```
+Each project currently receives a CloudFront distribution. AWS distribution and shared-resource association quotas make this appropriate for a friends beta, not unlimited public onboarding. Raise the relevant quotas or redesign delivery tenancy before opening it broadly.
 
-3. **Run Database Migrations**:
-```bash
-cd client
-npx drizzle-kit generate
-npx drizzle-kit push
-```
+## Contributing
 
-### Supported Project Types
+Issues and focused pull requests are welcome.
 
-EzDeploy automatically detects and builds projects that:
-- Have a `package.json` file
-- Support `npm install && npm run build`
-- Output built files to one of these directories:
-  - `dist/`
-  - `build/`
-  - `out/`
-  - `public/`
+1. Fork the repository and create a branch from the repository's default branch.
+2. Keep changes scoped to one concern.
+3. Add or update tests for behavior changes.
+4. Run the verification commands relevant to the files you changed.
+5. Explain operational, security, infrastructure, or cost impact in the pull request.
 
-### Environment Variables
+Please avoid committing generated build directories, Terraform state, plan files, environment files, credentials, or deployment artifacts.
 
-#### Required for API Server
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `REDIS_KEY` | Redis connection string | `redis://localhost:6379` |
-| `REGION` | AWS region | `ap-southeast-2` |
-| `ACCESS_KEY` | AWS access key | `AKIAIOSFODNN7EXAMPLE` |
-| `SECRET_ACCESS` | AWS secret key | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
-| `S3_BUCKET` | S3 bucket name | `my-deployments-bucket` |
-| `S3_ACCESS_KEY` | S3 access key | `AKIAIOSFODNN7EXAMPLE` |
-| `S3_SECRET_ACCESS_KEY` | S3 secret key | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
-| `S3_REGION` | S3 region | `ap-southeast-2` |
+## License
 
-#### Required for Web Client
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql://user:pass@localhost:5432/ezdeploy` |
-| `AUTH_SECRET` | Authentication secret key | `your-32-character-secret-key` |
-| `NEXT_PUBLIC_API_URL` | API server URL | `http://localhost:9000` |
-| `NEXT_PUBLIC_SOCKET_URL` | WebSocket server URL | `http://localhost:9999` |
-
-#### Optional for API Server
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | API server port | `9000` |
-| `SOCKET_PORT` | WebSocket server port | `9999` |
-
-#### Optional for Web Client
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | Next.js development server port | `3000` |
-
-## 🔍 API Reference
-
-### POST /project
-
-Deploy a new project from a Git repository.
-
-**Request Body:**
-```json
-{
-  "gitURL": "string (required) - Git repository URL",
-  "slug": "string (optional) - Custom project slug"
-}
-```
-
-**Response:**
-```json
-{
-  "status": "queued",
-  "data": {
-    "projectSlug": "string - Generated or provided slug",
-    "url": "string - Deployment URL"
-  }
-}
-```
-
-**Error Response:**
-```json
-{
-  "status": "error",
-  "message": "string - Error description",
-  "error": "string - Technical error details"
-}
-```
-
-### GET /health
-
-Health check endpoint.
-
-**Response:**
-```json
-{
-  "status": "healthy",
-  "timestamp": "2025-05-26T10:30:00.000Z"
-}
-```
-
-### GET /debug
-
-Debug and configuration information.
-
-**Response:**
-```json
-{
-  "status": "debug",
-  "config": {
-    "cluster": "arn:aws:ecs:...",
-    "task": "arn:aws:ecs:...",
-    "region": "ap-southeast-2",
-    "hasCredentials": true
-  }
-}
-```
-
-## 🔄 Build Process Flow
-
-1. **Request Received**: API server receives deployment request
-2. **Task Creation**: ECS Fargate task is created with build environment
-3. **Git Clone**: Build server clones the repository
-4. **Build Execution**: Runs `npm install && npm run build`
-5. **File Upload**: Built files are uploaded to S3 with proper structure
-6. **Log Broadcasting**: Real-time logs are sent via Redis/WebSocket
-7. **Deployment Ready**: Project is accessible via subdomain
-
-## 🐳 Docker Configuration
-
-The build server uses a custom Ubuntu-based image with:
-- Ubuntu Focal (20.04)
-- Node.js 20.x
-- Git
-- npm/npx
-
-**Dockerfile highlights:**
-```dockerfile
-FROM ubuntu:focal
-RUN apt-get update
-RUN curl -sL https://deb.nodesource.com/setup_20.x | bash -
-RUN apt-get install -y nodejs git
-WORKDIR /home/app
-COPY main.sh script.js package*.json ./
-RUN npm install
-ENTRYPOINT ["/home/app/main.sh"]
-```
-
-## 🔒 Security Considerations
-
-- **Environment Variables**: Sensitive credentials are passed via ECS task overrides
-- **Network Security**: ECS tasks run in private subnets with security groups
-- **S3 Permissions**: Use IAM roles with minimal required permissions
-- **Input Validation**: Git URLs and slugs are validated before processing
-- **Error Handling**: Detailed errors are logged but sanitized in API responses
-
-## 🚨 Troubleshooting
-
-### Common Issues
-
-#### 1. Build Failures
-- **Symptom**: Build process exits with non-zero code
-- **Solution**: Check that your project has valid `package.json` and build script
-
-#### 2. ECS Task Failures
-- **Symptom**: Tasks fail to start or exit immediately
-- **Solution**: Verify ECS cluster configuration, subnet access, and security groups
-
-#### 3. Redis Connection Issues
-- **Symptom**: Logs not appearing in real-time
-- **Solution**: Check Redis connection string and network access
-
-#### 4. S3 Upload Failures
-- **Symptom**: Files not appearing in deployed site
-- **Solution**: Verify S3 permissions and bucket configuration
-
-#### 5. Database Connection Issues
-- **Symptom**: Authentication or database errors in web client
-- **Solution**: Verify PostgreSQL is running and DATABASE_URL is correct
-
-#### 6. Frontend Build Issues
-- **Symptom**: Next.js application fails to start or build
-- **Solution**: Check Node.js version (18+) and run `npm install` in client directory
-
-### Debugging Commands
-
-```bash
-# Check API server logs
-node api-server/index.js
-
-# Test deployment API
-node api-server/test-deployment.js
-
-# Check web client locally
-cd client && npm run dev
-
-# Check build status in ECS
-aws ecs list-tasks --cluster your-cluster-name
-
-# View build server logs
-aws logs get-log-events --log-group /ecs/builder-task
-
-# Check database connection
-cd client && npx drizzle-kit studio
-```
-
-# View build server logs
-aws logs get-log-events --log-group /ecs/builder-task
-
-# Check database connection
-cd client && npx drizzle-kit studio
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature-name`
-3. Make your changes and test thoroughly
-4. Commit your changes: `git commit -am 'Add feature'`
-5. Push to the branch: `git push origin feature-name`
-6. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the ISC License.
-
-## 🆘 Support
-
-For support and questions:
-- Create an issue in the repository
-- Check the troubleshooting section above
-- Review AWS ECS and S3 documentation for infrastructure issues
-
----
-
-**EzDeploy** - Making web deployment as easy as a single API call! 🚀
+EzDeploy is available under the [MIT License](LICENSE).

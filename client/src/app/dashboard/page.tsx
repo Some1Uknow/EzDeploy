@@ -1,120 +1,63 @@
 "use client";
-import React from "react";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, X } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 import DeployForm from "../components/DeployForm";
 import DeploymentsDashboard from "../components/DeploymentsDashboard";
-import { useState } from "react";
-import { Plus, LogIn } from "lucide-react";
-import { useSession } from "@/lib/auth-client";
-import { ShimmerButton } from "../components/ui/shimmer-button";
-import { redirect } from "next/navigation";
 
 export default function DashboardPage() {
-  const [activeDeployment, setActiveDeployment] = useState<string | null>(null);
-  const [showDeployModal, setShowDeployModal] = useState(false);
-  const [newDeployment, setNewDeployment] = useState<{
-    projectSlug: string;
-    gitUrl: string;
-    url: string;
-  } | null>(null);
+  const [showDeployForm, setShowDeployForm] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const { data: session, isPending } = useSession();
+  const router = useRouter();
 
-  const handleDeploymentStart = (deployment: {
-    projectSlug: string;
-    gitUrl: string;
-    url: string;
-  }) => {
-    setNewDeployment(deployment);
-    setActiveDeployment(deployment.projectSlug);
-    setShowDeployModal(false);
-  };
   if (isPending) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading dashboard...</p>
-        </div>
-      </div>
-    );
+    return <div className="min-h-dvh bg-[#f4f1e9]"><Header /><main id="main-content" className="mx-auto max-w-6xl px-5 py-12 lg:px-8"><div className="h-10 w-56 animate-pulse rounded bg-[#dedbd2]" /><div className="mt-10 space-y-3">{[1,2,3].map((item) => <div key={item} className="h-28 animate-pulse rounded-[0.6rem] bg-[#e8e4da]" />)}</div></main></div>;
   }
   if (!session?.user) {
-    redirect("/"); // Redirect to login or show an error
+    router.replace("/signin?redirect=/dashboard");
+    return null;
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-dvh bg-[#f4f1e9]">
       <Header />
-      <div className="pt-16">
-        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {" "}
-          {/* Page Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-2xl font-semibold text-gray-900">
-                Welcome back, {session?.user.name || session?.user.email}
-              </h1>
-              <p className="text-gray-600 mt-1">
-                Manage and monitor your application deployments
-              </p>
-            </div>
-            <button
-              onClick={() => setShowDeployModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-900 transition-colors duration-200 font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              New Deployment
-            </button>
-          </div>{" "}
-          {/* Deployments Dashboard */}
-          <DeploymentsDashboard
-            onNewDeployment={() => setShowDeployModal(true)}
-            newDeployment={newDeployment}
-            userId={session.user.id}
-          />
-        </main>
-      </div>
-      {/* Deploy Modal */}
-      {showDeployModal && (
-        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 rounded-t-xl">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-900">
-                  Create New Deployment
-                </h2>{" "}
-                <button
-                  onClick={() => setShowDeployModal(false)}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                  title="Close modal"
-                >
-                  <svg
-                    className="w-6 h-6"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>{" "}
-            <div className="p-6">
+      <main id="main-content" className="mx-auto max-w-6xl px-5 py-10 lg:px-8 lg:py-14">
+        <div className="flex flex-col gap-6 border-b border-[#d9d6cd] pb-8 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#a83b20]">{session.user.email}</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-[-0.045em]">Deployments</h1>
+            <p className="mt-2 text-[#62685f]">Build status, output, and published URLs in one place.</p>
+          </div>
+          <button onClick={() => setShowDeployForm((value) => !value)} className="inline-flex items-center justify-center gap-2 rounded-[0.45rem] bg-[#d4512f] px-5 py-3 font-medium text-white hover:bg-[#a83b20] active:translate-y-px">
+            {showDeployForm ? <X className="size-4" /> : <Plus className="size-4" />}
+            {showDeployForm ? "Close form" : "New deployment"}
+          </button>
+        </div>
+
+        {showDeployForm && (
+          <section aria-labelledby="new-deployment-title" className="border-b border-[#d9d6cd] py-10">
+            <div className="grid gap-8 lg:grid-cols-[.55fr_1.45fr]">
+              <div><h2 id="new-deployment-title" className="text-2xl font-semibold tracking-[-0.03em]">Create a deployment</h2><p className="mt-3 text-sm leading-6 text-[#62685f]">Public GitHub repositories only. The project must build to a static output directory.</p></div>
               <DeployForm
-                onDeploymentStart={handleDeploymentStart}
-                activeDeployment={activeDeployment}
-                onClose={() => setShowDeployModal(false)}
+                onDeploymentStart={() => {
+                  setShowDeployForm(false);
+                  setRefreshKey((value) => value + 1);
+                }}
+                onClose={() => setShowDeployForm(false)}
               />
             </div>
-          </div>
-        </div>
-      )}
+          </section>
+        )}
+
+        <section aria-labelledby="recent-deployments" className="py-10">
+          <h2 id="recent-deployments" className="mb-5 text-sm font-semibold">Recent deployments</h2>
+          <DeploymentsDashboard key={refreshKey} onNewDeployment={() => setShowDeployForm(true)} />
+        </section>
+      </main>
     </div>
   );
 }

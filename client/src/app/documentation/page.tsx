@@ -1,19 +1,23 @@
-"use client";
-import React from "react";
+import type { Metadata } from "next";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import Documentation from "../components/Documentation";
 import Architecture from "../components/Architecture";
+import Documentation from "../components/Documentation";
+
+export const metadata: Metadata = {
+  title: "Deployment guide",
+  description: "Requirements, limits, and the request path for an EzDeploy static deployment.",
+};
 
 export default function DocumentationPage() {
   return (
-    <div>
+    <>
       <Header />
-      <div className="pt-16">
+      <main id="main-content">
         <Architecture />
         <Documentation />
-      </div>
+      </main>
       <Footer />
-    </div>
+    </>
   );
 }

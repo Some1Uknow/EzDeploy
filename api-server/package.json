@@ -2,31 +2,30 @@
   "name": "api-server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node index.js",
-    "dev": "nodemon index.js"
+    "db:migrate": "node scripts/migrate.js",
+    "test": "node --test tests/*.test.js",
+    "package:lambda": "sh scripts/package-lambda.sh",
+    "start": "node server.js",
+    "dev": "nodemon server.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
+    "@aws-sdk/client-cloudfront": "^3.0.0",
     "@aws-sdk/client-ecs": "^3.778.0",
+    "@aws-sdk/client-s3": "^3.777.0",
+    "@aws-sdk/client-secrets-manager": "^3.0.0",
+    "@aws-sdk/s3-request-presigner": "^3.777.0",
     "@neondatabase/serverless": "^1.0.1",
-    "axios": "^1.9.0",
-    "cors": "^2.8.5",
+    "@codegenie/serverless-express": "^4.17.0",
     "dotenv": "^16.4.7",
-    "drizzle-orm": "^0.44.2",
-    "express": "^4.21.2",
-    "http": "^0.0.1-security",
-    "ioredis": "^5.6.0",
-    "morgan": "^1.10.0",
-    "nodemon": "^3.1.10",
-    "random-word-slugs": "^0.1.7",
-    "socket.io": "^4.8.1"
+    "drizzle-orm": "0.45.2",
+    "express": "^4.21.2"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.1"
+    "nodemon": "^3.1.10"
   }
 }

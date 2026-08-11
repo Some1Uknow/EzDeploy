@@ -4,6 +4,12 @@ import { nextCookies } from "better-auth/next-js";
 import { db } from "./src/db";
 import * as schema from "./src/db/schema";
 
+function required(name: string) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -11,16 +17,16 @@ export const auth = betterAuth({
   }),
   socialProviders: {
     google: {
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: required("GOOGLE_CLIENT_ID"),
+      clientSecret: required("GOOGLE_CLIENT_SECRET"),
     },
     github: {
-      clientId: process.env.GITHUB_CLIENT_ID!,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-      scope: ["user:email", "repo"],
+      clientId: required("GITHUB_CLIENT_ID"),
+      clientSecret: required("GITHUB_CLIENT_SECRET"),
+      scope: ["read:user", "user:email"],
     },
   },
   plugins: [nextCookies()],
-  secret: process.env.BETTER_AUTH_SECRET!,
-  baseURL: process.env.BETTER_AUTH_URL!,
+  secret: required("BETTER_AUTH_SECRET"),
+  baseURL: required("BETTER_AUTH_URL"),
 });

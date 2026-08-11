@@ -1,11 +1,6 @@
 const { ECSClient } = require("@aws-sdk/client-ecs");
+const { config } = require("../config");
 
-const ecsClient = new ECSClient({
-  region: process.env.S3_REGION,
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY,
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-  },
-});
-
-module.exports = ecsClient;
+// Credentials come from the ECS task role / AWS default credential chain.
+// Long-lived AWS keys must never be passed through application environment variables.
+module.exports = new ECSClient({ region: config.AWS.REGION });

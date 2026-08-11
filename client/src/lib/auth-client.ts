@@ -1,13 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 
-export const authClient = createAuthClient({
-    baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000",
-});
-
-export const {
-    signIn,
-    signOut,
-    signUp,
-    useSession,
-    getAccessToken,
-} = authClient;
+// With no explicit base URL, Better Auth uses the current origin in the browser.
+// This keeps previews, custom hosts, and production deployments on the same auth route.
+export const authClient = createAuthClient();
+export const { signIn, signOut, useSession } = authClient;

@@ -1,142 +1,66 @@
 "use client";
 
-import React, { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { redirect } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Github, LoaderCircle } from "lucide-react";
+import { signIn, useSession } from "@/lib/auth-client";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { Github } from "lucide-react";
-import { signIn, useSession } from "@/lib/auth-client";
+
+function safeRedirect(value: string | null) {
+  return value?.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
+}
 
 function SignInContent() {
-  const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/dashboard';
+  const params = useSearchParams();
+  const router = useRouter();
+  const redirectTo = safeRedirect(params.get("redirect"));
   const { data: session, isPending } = useSession();
+  const [provider, setProvider] = useState<"github" | "google" | null>(null);
+  const [error, setError] = useState("");
 
-  // Use redirect instead of useEffect for navigation
-  if (session && !isPending) {
-    redirect(redirectTo);
-  }
+  useEffect(() => {
+    if (!isPending && session?.user) router.replace(redirectTo);
+  }, [isPending, redirectTo, router, session?.user]);
 
-  const handleGoogleSignIn = async () => {
+  async function continueWith(selected: "github" | "google") {
+    setProvider(selected);
+    setError("");
     try {
-      await signIn.social({
-        provider: "google",
-        callbackURL: redirectTo,
-      });
-    } catch (error) {
-      console.error("Google sign in error:", error);
+      await signIn.social({ provider: selected, callbackURL: redirectTo });
+    } catch {
+      setError(`${selected === "github" ? "GitHub" : "Google"} sign-in could not be started. Try again.`);
+      setProvider(null);
     }
-  };
-
-  const handleGithubSignIn = async () => {
-    try {
-      await signIn.social({
-        provider: "github", 
-        callbackURL: redirectTo,
-      });
-    } catch (error) {
-      console.error("GitHub sign in error:", error);
-    }
-  };
-
-  if (isPending) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
-      <div className="pt-16 flex items-center justify-center min-h-screen">
-        <div className="max-w-md w-full space-y-8 p-8">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">
-              Sign in to EzDeploy
-            </h2>
-            <p className="text-gray-600">
-              Choose your preferred sign-in method
-            </p>
-          </div>
+    <><Header /><main id="main-content" className="grid min-h-[72dvh] place-items-center px-5 py-16">
+      <div className="w-full max-w-md">
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#a83b20]">Your deployment workspace</p>
+        <h1 className="mt-4 text-4xl font-semibold tracking-[-0.045em]">Sign in to continue</h1>
+        <p className="mt-3 text-sm leading-6 text-[#62685f]">Use GitHub to browse compatible public repositories. Google sign-in can deploy by pasting a repository URL.</p>
 
-          <div className="space-y-4">
-            {/* Google Sign In Button */}
-            <button
-              onClick={handleGoogleSignIn}
-              className="w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200"
-            >
-              <Google className="w-5 h-5 mr-3" />
-              <span className="text-gray-700 font-medium">
-                Continue with Google
-              </span>
-            </button>
-
-            {/* GitHub Sign In Button */}
-            <button
-              onClick={handleGithubSignIn}
-              className="w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-gray-900 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors duration-200"
-            >
-              <Github className="w-5 h-5 mr-3 text-white" />
-              <span className="text-white font-medium">
-                Continue with GitHub
-              </span>
-            </button>
-          </div>
-
-          <div className="text-center">
-            <p className="text-sm text-gray-500">
-              By signing in, you agree to our{" "}
-              <a href="#" className="text-blue-600 hover:text-blue-500">
-                Terms of Service
-              </a>{" "}
-              and{" "}
-              <a href="#" className="text-blue-600 hover:text-blue-500">
-                Privacy Policy
-              </a>
-            </p>
-          </div>        </div>
+        <div className="mt-8 space-y-3">
+          <button onClick={() => void continueWith("github")} disabled={Boolean(provider) || isPending} className="flex w-full items-center justify-center gap-3 rounded-[0.45rem] bg-[#1d211c] px-4 py-3.5 font-medium text-white hover:bg-[#343a32] disabled:opacity-50">
+            {provider === "github" ? <LoaderCircle className="size-5 animate-spin" /> : <Github className="size-5" />}Continue with GitHub
+          </button>
+          <button onClick={() => void continueWith("google")} disabled={Boolean(provider) || isPending} className="flex w-full items-center justify-center gap-3 rounded-[0.45rem] border border-[#c9c5bb] bg-[#fbfaf6] px-4 py-3.5 font-medium hover:border-[#8e8b83] disabled:opacity-50">
+            {provider === "google" ? <LoaderCircle className="size-5 animate-spin" /> : <GoogleMark />}Continue with Google
+          </button>
+        </div>
+        {error && <p role="alert" className="mt-5 rounded-[0.4rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+        <p className="mt-6 text-xs leading-5 text-[#70766d]">By continuing, you agree to the <Link href="/terms" className="underline hover:text-[#1d211c]">terms</Link> and acknowledge the <Link href="/privacy" className="underline hover:text-[#1d211c]">privacy notice</Link>.</p>
       </div>
-      <Footer />
-    </div>
+    </main><Footer /></>
   );
 }
 
 export default function SignInPage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    }>
-      <SignInContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="min-h-dvh animate-pulse bg-[#f4f1e9]" aria-label="Loading sign in" />}><SignInContent /></Suspense>;
 }
 
-interface GoogleIconProps {
-  className?: string;
+function GoogleMark() {
+  return <svg className="size-5" role="img" aria-label="Google" viewBox="0 0 24 24" fill="currentColor"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" /></svg>;
 }
-
-const Google = ({ className }: GoogleIconProps) => {
-  return (
-    <svg
-      className={className}
-      role="img"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="currentColor"
-    >
-      <title>Google</title>
-      <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
-    </svg>
-  );
-};

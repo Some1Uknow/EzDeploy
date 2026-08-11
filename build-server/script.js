@@ -1,160 +1,181 @@
-const { exec } = require("child_process");
-const path = require("path");
-const fs = require("fs");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
 const mime = require("mime-types");
-const Redis = require("ioredis");
+const { downloadPublicGitHubRepository } = require("./repository");
 
-const publisher = new Redis(process.env.REDIS_KEY);
+const MAX_BUILD_MS = 15 * 60 * 1000;
+const MAX_FILES = 10_000;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
+const REQUIRED_ENV = [
+  "PROJECT_ID",
+  "GIT_REPOSITORY__URL",
+  "BUILD_CALLBACK_URL",
+  "BUILD_CALLBACK_TOKEN",
+  "BUILD_UPLOAD_URL",
+];
 
-publisher.on("error", (err) => {
-  console.error("Redis connection error:", err);
-});
-
-publisher.on("connect", () => {
-  console.log("Connected to Redis successfully");
-});
-
-const s3Client = new S3Client({
-  region: process.env.S3_REGION,
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY,
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-  },
-});
-
-const PROJECT_ID = process.env.PROJECT_ID;
-
-function publishLog(log) {
-  publisher.publish(`logs:${PROJECT_ID}`, JSON.stringify({ log }));
+const missing = REQUIRED_ENV.filter((name) => !process.env[name]);
+if (missing.length) throw new Error(`Missing required environment: ${missing.join(", ")}`);
+if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(process.env.PROJECT_ID)) {
+  throw new Error("Invalid PROJECT_ID");
 }
 
-async function init() {
-  console.log("Executing script.js");
-  publishLog("Build Started...");
-  const outDirPath = path.join(__dirname, "output");
-  // Check if output directory exists (git clone was successful)
-  if (!fs.existsSync(outDirPath)) {
-    const errorMsg =
-      "Output directory does not exist. Git clone may have failed.";
-    console.error(errorMsg);
-    publishLog(`error: ${errorMsg}`);
+const projectId = process.env.PROJECT_ID;
+const outputDirectory = path.join(__dirname, "output");
+const buildDeadline = Date.now() + MAX_BUILD_MS;
+let callbackQueue = Promise.resolve();
 
-    // Close connections and exit with error
-    await publisher.quit();
-    process.exit(1);
-    return;
-  }
-
-  const p = exec(`cd ${outDirPath} && npm install && npm run build`);
-
-  p.stdout.on("data", function (data) {
-    console.log(data.toString());
-    publishLog(data.toString());
-  });
-
-  p.stderr.on("data", function (data) {
-    console.log("Error", data.toString());
-    publishLog(`error: ${data.toString()}`);
-  });
-
-  p.on("close", async function (code) {
-    console.log(`Build process exited with code ${code}`);
-    publishLog(`Build process exited with code ${code}`);
-    if (code !== 0) {
-      const errorMsg = `Build failed with exit code ${code}`;
-      console.error(errorMsg);
-      publishLog(`error: ${errorMsg}`);
-
-      // Close connections and exit with error
-      await publisher.quit();
-      process.exit(1);
-      return;
-    }
-
-    console.log("Build Complete");
-    publishLog(`Build Complete`);
-
-    // Look for common build output directories
-    const possibleDistPaths = [
-      path.join(outDirPath, "dist"),
-      path.join(outDirPath, "build"),
-      path.join(outDirPath, "out"),
-      path.join(outDirPath, "public"),
-    ];
-
-    let distFolderPath = null;
-    for (const distPath of possibleDistPaths) {
-      if (fs.existsSync(distPath)) {
-        distFolderPath = distPath;
-        break;
-      }
-    }
-    if (!distFolderPath) {
-      const errorMsg =
-        "No build output directory found (dist, build, out, or public)";
-      console.error(errorMsg);
-      publishLog(`error: ${errorMsg}`);
-
-      // Close connections and exit with error
-      await publisher.quit();
-      process.exit(1);
-      return;
-    }
-
-    console.log(`Using build output directory: ${distFolderPath}`);
-    publishLog(
-      `Using build output directory: ${path.basename(distFolderPath)}`
-    );
-
-    try {
-      const distFolderContents = fs.readdirSync(distFolderPath, {
-        recursive: true,
-      });
-
-      publishLog(`Starting to upload`);
-      for (const file of distFolderContents) {
-        const filePath = path.join(distFolderPath, file);
-        if (fs.lstatSync(filePath).isDirectory()) continue;
-        console.log("uploading", filePath);
-        publishLog(`uploading ${file}`);
-
-        const command = new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET,
-          Key: `__outputs/${PROJECT_ID}/${file}`,
-          Body: fs.createReadStream(filePath),
-          ContentType: mime.lookup(filePath),
+function report(message, status) {
+  const cleanMessage = String(message).trim().slice(0, 10_000);
+  if (!cleanMessage) return callbackQueue;
+  console.log(cleanMessage);
+  callbackQueue = callbackQueue.then(async () => {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        const response = await fetch(process.env.BUILD_CALLBACK_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.BUILD_CALLBACK_TOKEN}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ message: cleanMessage, ...(status ? { status } : {}) }),
+          signal: AbortSignal.timeout(10_000),
         });
-
-        await s3Client.send(command);
-        publishLog(`uploaded ${file}`);
-        console.log("uploaded", filePath);
+        if (response.ok) return;
+        throw new Error(`callback returned ${response.status}`);
+      } catch (error) {
+        if (attempt === 3) {
+          console.error(`Could not deliver build status: ${error.message}`);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, attempt * 500));
       }
-      publishLog(`Done`);
-      console.log("Done...");
-
-      // Close connections and exit gracefully
-      await publisher.quit();
-      process.exit(0);
-    } catch (error) {
-      const errorMsg = `Error during upload: ${error.message}`;
-      console.error(errorMsg);
-      publishLog(`error: ${errorMsg}`);
-
-      // Close connections and exit with error
-      await publisher.quit();
-      process.exit(1);
     }
   });
-  p.on("error", function (error) {
-    const errorMsg = `Failed to start build process: ${error.message}`;
-    console.error(errorMsg);
-    publishLog(`error: ${errorMsg}`);
+  return callbackQueue;
+}
 
-    publisher.quit().finally(() => {
-      process.exit(1);
+function run(command, args) {
+  return new Promise((resolve, reject) => {
+    const remainingMs = buildDeadline - Date.now();
+    if (remainingMs <= 0) return reject(new Error("Build exceeded the 15 minute limit"));
+    const child = spawn(command, args, {
+      cwd: outputDirectory,
+      env: { ...process.env, CI: "true" },
+      shell: false,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        child.kill("SIGTERM");
+      }
+      reject(new Error("Build exceeded the 15 minute limit"));
+    }, remainingMs);
+
+    child.stdout.on("data", (chunk) => report(chunk.toString()));
+    child.stderr.on("data", (chunk) => report(chunk.toString()));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${code}`));
     });
   });
 }
 
-init();
+function findBuildDirectory() {
+  for (const name of ["dist", "build", "out", "public"]) {
+    const candidate = path.join(outputDirectory, name);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) return candidate;
+  }
+  throw new Error("No static build output found (expected dist, build, out, or public)");
+}
+
+function collectFiles(root) {
+  const files = [];
+  let totalBytes = 0;
+  const visit = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const absolutePath = path.join(directory, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        visit(absolutePath);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const size = fs.statSync(absolutePath).size;
+      if (size > MAX_FILE_BYTES) throw new Error(`Build file exceeds 25 MB: ${entry.name}`);
+      totalBytes += size;
+      files.push(absolutePath);
+      if (files.length > MAX_FILES) throw new Error("Build contains more than 10,000 files");
+      if (totalBytes > MAX_TOTAL_BYTES) throw new Error("Build output exceeds 500 MB");
+    }
+  };
+  visit(root);
+  return files;
+}
+
+async function uploadBuild(root) {
+  const files = collectFiles(root);
+  if (!files.length) throw new Error("Build output is empty");
+  await report(`Uploading ${files.length} build files`);
+
+  for (const absolutePath of files) {
+    if (Date.now() >= buildDeadline) throw new Error("Build exceeded the 15 minute limit");
+    const relativePath = path.relative(root, absolutePath).split(path.sep).join("/");
+    const contentType = mime.lookup(absolutePath) || "application/octet-stream";
+    const size = fs.statSync(absolutePath).size;
+    const signedResponse = await fetch(process.env.BUILD_UPLOAD_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.BUILD_CALLBACK_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ path: relativePath, contentType, size }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!signedResponse.ok) {
+      throw new Error(`Upload authorization failed for ${relativePath}`);
+    }
+    const { data } = await signedResponse.json();
+    const uploadResponse = await fetch(data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType, "Content-Length": String(size) },
+      body: fs.readFileSync(absolutePath),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!uploadResponse.ok) throw new Error(`Upload failed for ${relativePath}`);
+  }
+}
+
+async function main() {
+  try {
+    await report("Build started", "building");
+    await downloadPublicGitHubRepository(
+      process.env.GIT_REPOSITORY__URL,
+      outputDirectory,
+    );
+    await report("Repository downloaded");
+
+    const installArgs = fs.existsSync(path.join(outputDirectory, "package-lock.json"))
+      ? ["ci", "--no-audit", "--no-fund"]
+      : ["install", "--no-audit", "--no-fund"];
+    await run("npm", installArgs);
+    await run("npm", ["run", "build"]);
+    const buildDirectory = findBuildDirectory();
+    await uploadBuild(buildDirectory);
+    await report("Build files uploaded; configuring CloudFront", "deployed");
+    await callbackQueue;
+  } catch (error) {
+    await report(error.message || "Build failed", "failed");
+    await callbackQueue;
+    process.exitCode = 1;
+  }
+}
+
+main();
