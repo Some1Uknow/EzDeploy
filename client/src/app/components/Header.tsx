@@ -20,10 +20,10 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#e5e5e5] bg-white/90 backdrop-blur-xl">
-      <nav aria-label="Main navigation" className="page-shell flex h-16 items-center justify-between">
-        <Brand />
+      <nav aria-label="Main navigation" className="page-shell grid h-16 grid-cols-[1fr_auto_1fr] items-center">
+        <div className="justify-self-start"><Brand /></div>
 
-        <div className="hidden items-center gap-7 md:flex">
+        <div className="hidden items-center gap-7 justify-self-center md:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -36,7 +36,7 @@ export default function Header() {
           ))}
         </div>
 
-        <div className="hidden items-center gap-4 md:flex">
+        <div className="hidden items-center gap-4 justify-self-end md:flex">
           <a
             href="https://github.com/some1uknow/ezdeploy"
             target="_blank"
@@ -59,7 +59,7 @@ export default function Header() {
         </div>
 
         <button
-          className="grid size-10 place-items-center rounded-md border border-[#e5e5e5] md:hidden"
+          className="col-start-3 grid size-10 place-items-center justify-self-end rounded-md border border-[#e5e5e5] md:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="mobile-navigation"
