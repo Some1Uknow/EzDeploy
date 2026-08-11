@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-11T15:35:24Z",
+  "generatedAt": "2026-08-11T17:15:00Z",
   "title": "Design System: EzDeploy",
   "extensions": {
     "colorMeta": {
@@ -28,7 +28,8 @@
     "motion": [
       { "name": "state", "value": "160ms cubic-bezier(0.2, 0, 0, 1)", "purpose": "Hover and focus state changes." },
       { "name": "surface-enter", "value": "520ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "One restrained first-viewport entrance." },
-      { "name": "live-progress", "value": "1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite", "purpose": "Active deployment phase signal." }
+      { "name": "live-progress", "value": "1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite", "purpose": "Active deployment phase signal." },
+      { "name": "workflow-sequence", "value": "7.2s cubic-bezier(0.16, 1, 0.3, 1) infinite", "purpose": "Cycles the repository, build, and live proof fragments as one explanatory sequence." }
     ],
     "breakpoints": [
       { "name": "sm", "value": "640px" },
@@ -69,6 +70,13 @@
       "css": ".ds-status-ready{display:inline-flex;align-items:center;gap:6px;border:1px solid #bbf7d0;border-radius:6px;background:#f0fdf4;color:#166534;padding:4px 8px;font:400 10px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase}.ds-status-ready span{width:6px;height:6px;border-radius:50%;background:currentColor}"
     },
     {
+      "name": "Blocked Repository",
+      "kind": "card",
+      "description": "An unavailable repository remains visible but cannot be selected, with its exact compatibility reason retained.",
+      "html": "<div class=\"ds-repository-blocked\" aria-disabled=\"true\"><div><strong>owner/repository</strong><span><i>×</i>Not compatible</span></div><small>Custom npm build</small><p>Confirm that the build writes supported static output.</p></div>",
+      "css": ".ds-repository-blocked{cursor:not-allowed;border:1px solid #fee2e2;border-radius:8px;background:#f7f7f7;color:#0a0a0a;padding:16px;opacity:.55;filter:grayscale(1);font-family:Geist,Arial,sans-serif}.ds-repository-blocked>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ds-repository-blocked strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ds-repository-blocked span{display:inline-flex;flex:none;align-items:center;gap:4px;border-radius:6px;background:#fef2f2;color:#991b1b;padding:4px 8px;font-size:11px;font-weight:500}.ds-repository-blocked i{font-style:normal}.ds-repository-blocked small{display:block;margin-top:8px;color:#737373}.ds-repository-blocked p{margin:8px 0 0;color:#666;font-size:12px;line-height:1.5}"
+    },
+    {
       "name": "Workspace Navigation",
       "kind": "nav",
       "description": "The focused post-login shell without marketing links.",
@@ -85,7 +93,7 @@
   ],
   "narrative": {
     "northStar": "The Visible Pipeline",
-    "overview": "EzDeploy looks like the product behaves: direct, inspectable, and narrowly engineered. The system uses a white technical canvas, black actions, exact hairlines, and restrained semantic color so the deployment path—not decoration—owns attention.",
+    "overview": "EzDeploy looks like the product behaves: direct, inspectable, and narrowly engineered. The system uses a white technical canvas, black actions, exact hairlines, and restrained green state signals so the deployment path—not decoration—owns attention. It borrows the precision expected of modern developer platforms while retaining an original stacked-layer mark and its own repository-to-edge vocabulary.\n\nPublic surfaces are spacious enough to explain the product in seconds. Operational surfaces are denser and task-focused. Both use the same typography, borders, controls, state language, and Phosphor icon weight, so signing in feels like entering the product rather than entering another brand.",
     "keyCharacteristics": [
       "Monochrome by default, with semantic color reserved for system state.",
       "One obvious primary action per viewport tier.",
@@ -95,20 +103,22 @@
     ],
     "rules": [
       { "name": "The Semantic Rarity Rule", "body": "Green, red, and blue describe real state. They never decorate marketing copy or create false emphasis.", "section": "colors" },
-      { "name": "The Short Promise Rule", "body": "Display type states one claim. Detail moves into supporting copy or product proof.", "section": "typography" },
-      { "name": "The Shared Grid Rule", "body": "Major surfaces align to the same shell edges; asymmetry happens inside that grid.", "section": "layout" },
+      { "name": "The Short Promise Rule", "body": "Display type states one claim. Detail moves into supporting copy or product proof instead of extending the headline.", "section": "typography" },
+      { "name": "The Shared Grid Rule", "body": "Headings, proof panels, rules, cards, and footers align to the same shell edges. Intentional asymmetry happens inside that grid, not outside it.", "section": "layout" },
       { "name": "The Flat-by-Default Rule", "body": "A shadow must communicate a lifted focal surface. It is never a generic card preset.", "section": "elevation" }
     ],
     "dos": [
-      "Do align every major surface to the shared shell and mobile gutter.",
+      "Do align every major surface to the shared 1200px shell and 20px mobile gutter.",
       "Do label examples explicitly and use real product terminology.",
+      "Do use Phosphor icons at regular weight for navigation and bold/fill only when state requires it.",
       "Do keep post-login navigation operational and compact.",
       "Do respect reduced motion while preserving state through text and shape."
     ],
     "donts": [
-      "Don't invent proof, timings, deployment URLs, charts, or pricing.",
+      "Don't invent customer logos, testimonials, metrics, timings, deployment URLs, charts, or pricing.",
       "Don't use gradients, glassmorphism, decorative blobs, or colored marketing accents.",
-      "Don't hide long-running publication behind a generic loader.",
+      "Don't hide long-running publication behind an indeterminate generic loader.",
+      "Don't let a long repository ID, URL, or form track create horizontal overflow.",
       "Don't copy Vercel's triangle or exact page composition."
     ]
   }
