@@ -200,3 +200,4 @@ deployment-history.json
 .cache/
 
 docs
+.vercel
