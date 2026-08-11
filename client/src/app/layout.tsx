@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: { default: "EzDeploy — Deploy your website with 1 click", template: "%s · EzDeploy" },
   description:
     "Connect a public GitHub repository. EzDeploy builds it, publishes it, and gives you a URL.",
+  icons: {
+    icon: [{ url: "/ezdeploy-mark.svg", type: "image/svg+xml" }],
+    shortcut: "/ezdeploy-mark.svg",
+  },
   openGraph: {
     title: "EzDeploy — Deploy your website with 1 click",
     description: "Build, follow, and share a public static deployment from one workspace.",

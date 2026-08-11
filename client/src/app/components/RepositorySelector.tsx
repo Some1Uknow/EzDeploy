@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, GithubLogo, MagnifyingGlass, Wrench, XCircle } from "@phosphor-icons/react";
+import { CheckCircle, GithubLogo, MagnifyingGlass, XCircle } from "@phosphor-icons/react";
 import type { GitHubRepository } from "@/lib/hooks/useGitHubRepositories";
 
 interface Props {
@@ -66,12 +66,12 @@ export default function RepositorySelector({ repositories, loading, error, hasGi
         {visible.length ? visible.map((repository) => {
           const compatibility = repository.compatibility;
           const selectable = compatibility.status === "compatible";
-          const Icon = selectable ? CheckCircle : compatibility.status === "configuration-required" ? Wrench : XCircle;
+          const Icon = selectable ? CheckCircle : XCircle;
           const content = (
             <>
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <span className="min-w-0 truncate font-medium">{repository.full_name}</span>
-                <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${selectable ? "bg-emerald-50 text-emerald-800" : compatibility.status === "configuration-required" ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800"}`}><Icon size={14} weight={selectable ? "fill" : "regular"} />{compatibility.label}</span>
+                <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${selectable ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}><Icon size={14} weight={selectable ? "fill" : "regular"} />{selectable ? "Ready" : "Not compatible"}</span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#737373]"><span>{compatibility.framework}</span><span>{updatedLabel(repository.pushed_at)}</span></div>
               <p className="mt-2 text-xs leading-5 text-[#666]">{compatibility.message}</p>
@@ -80,7 +80,7 @@ export default function RepositorySelector({ repositories, loading, error, hasGi
           return selectable ? (
             <button key={repository.id} type="button" role="option" aria-selected={selectedId === repository.id} onClick={() => onSelect(repository)} className={`w-full rounded-md border p-4 text-left ${selectedId === repository.id ? "border-black bg-[#fafafa] shadow-[0_0_0_1px_#000]" : "border-[#d4d4d4] bg-white hover:border-[#a3a3a3]"}`}>{content}</button>
           ) : (
-            <div key={repository.id} role="option" aria-selected="false" aria-disabled="true" className="w-full rounded-md border border-[#e5e5e5] bg-[#fafafa] p-4 text-left opacity-85">{content}</div>
+            <div key={repository.id} role="option" aria-selected="false" aria-disabled="true" title={compatibility.message} className="w-full cursor-not-allowed rounded-md border border-red-100 bg-[#f7f7f7] p-4 text-left opacity-55 grayscale">{content}</div>
           );
         }) : <p className="rounded-md border border-[#d4d4d4] p-5 text-center text-sm text-[#666]">{query ? "No repositories match this search and filter." : "No repositories match this filter."}</p>}
       </div>

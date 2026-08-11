@@ -86,6 +86,39 @@ a { text-underline-offset: 0.2em; }
 .deployment-live-dot, .deployment-current-dot { animation: deployment-live-pulse 1.6s ease-in-out infinite; }
 .deployment-log-entry { animation: deployment-log-arrival 320ms cubic-bezier(0.16, 1, 0.3, 1); }
 
+/* One authored repository → build → live sequence. */
+@keyframes workflow-focus {
+  0%, 26%, 100% { background-color: transparent; }
+  5%, 21% { background-color: #fafafa; }
+}
+@keyframes workflow-fragment-focus {
+  0%, 26%, 100% { border-color: #e5e5e5; box-shadow: 0 0 0 rgba(0,0,0,0); }
+  5%, 21% { border-color: #a3a3a3; box-shadow: 0 8px 22px rgba(0,0,0,.08); }
+}
+@keyframes workflow-check-in {
+  0%, 4%, 26%, 100% { opacity: .28; transform: scale(.75); }
+  9%, 21% { opacity: 1; transform: scale(1); }
+}
+@keyframes workflow-log-type {
+  0%, 7% { opacity: .2; clip-path: inset(0 100% 0 0); }
+  13%, 100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes workflow-live-in {
+  0%, 8% { opacity: .25; transform: scale(.55); }
+  14%, 20% { opacity: 1; transform: scale(1); }
+  24%, 100% { opacity: .4; transform: scale(.75); }
+}
+.workflow-step { animation: workflow-focus 7.2s cubic-bezier(.16,1,.3,1) infinite; }
+.workflow-fragment { animation: workflow-fragment-focus 7.2s cubic-bezier(.16,1,.3,1) infinite; }
+.workflow-step-build, .workflow-step-build .workflow-fragment { animation-delay: 2.4s; }
+.workflow-step-live, .workflow-step-live .workflow-fragment { animation-delay: 4.8s; }
+.workflow-check { animation: workflow-check-in 7.2s cubic-bezier(.16,1,.3,1) infinite; }
+.workflow-log { animation: workflow-log-type 7.2s cubic-bezier(.16,1,.3,1) infinite; }
+.workflow-log-two { animation-delay: 140ms; }
+.workflow-log-three { animation-delay: 280ms; }
+.workflow-build-dot { animation: deployment-live-pulse 1.2s ease-in-out infinite; }
+.workflow-live-ping { animation: workflow-live-in 2.4s cubic-bezier(.16,1,.3,1) infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
