@@ -3,10 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Github, LoaderCircle } from "lucide-react";
+import { ArrowLeft, GithubLogo, SpinnerGap } from "@phosphor-icons/react";
 import { signIn, useSession } from "@/lib/auth-client";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import Brand from "../components/Brand";
 
 function safeRedirect(value: string | null) {
   return value?.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
@@ -36,29 +35,38 @@ function SignInContent() {
   }
 
   return (
-    <><Header /><main id="main-content" className="grid min-h-[72dvh] place-items-center px-5 py-16">
-      <div className="w-full max-w-md">
-        <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#a83b20]">Your deployment workspace</p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-[-0.045em]">Sign in to continue</h1>
-        <p className="mt-3 text-sm leading-6 text-[#62685f]">Use GitHub to browse compatible public repositories. Google sign-in can deploy by pasting a repository URL.</p>
+    <main id="main-content" className="grid min-h-dvh bg-white lg:grid-cols-[1fr_1fr]">
+      <section className="flex min-h-dvh flex-col px-6 py-6 sm:px-10 lg:px-14">
+        <div className="flex items-center justify-between"><Brand /><Link href="/" className="inline-flex items-center gap-2 text-sm text-[#666] hover:text-black"><ArrowLeft size={15} />Back</Link></div>
+        <div className="my-auto w-full max-w-sm self-center py-16">
+        <p className="eyebrow">Deployment workspace</p>
+        <h1 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Sign in to EzDeploy</h1>
+        <p className="mt-3 text-sm leading-6 text-[#666]">Use GitHub to browse compatible repositories. Use Google if you prefer to paste a public repository URL.</p>
 
         <div className="mt-8 space-y-3">
-          <button onClick={() => void continueWith("github")} disabled={Boolean(provider) || isPending} className="flex w-full items-center justify-center gap-3 rounded-[0.45rem] bg-[#1d211c] px-4 py-3.5 font-medium text-white hover:bg-[#343a32] disabled:opacity-50">
-            {provider === "github" ? <LoaderCircle className="size-5 animate-spin" /> : <Github className="size-5" />}Continue with GitHub
+          <button onClick={() => void continueWith("github")} disabled={Boolean(provider) || isPending} className="button-primary w-full py-3">
+            {provider === "github" ? <SpinnerGap size={19} className="animate-spin" /> : <GithubLogo size={19} weight="fill" />}Continue with GitHub
           </button>
-          <button onClick={() => void continueWith("google")} disabled={Boolean(provider) || isPending} className="flex w-full items-center justify-center gap-3 rounded-[0.45rem] border border-[#c9c5bb] bg-[#fbfaf6] px-4 py-3.5 font-medium hover:border-[#8e8b83] disabled:opacity-50">
-            {provider === "google" ? <LoaderCircle className="size-5 animate-spin" /> : <GoogleMark />}Continue with Google
+          <button onClick={() => void continueWith("google")} disabled={Boolean(provider) || isPending} className="button-secondary w-full py-3">
+            {provider === "google" ? <SpinnerGap size={19} className="animate-spin" /> : <GoogleMark />}Continue with Google
           </button>
         </div>
         {error && <p role="alert" className="mt-5 rounded-[0.4rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-        <p className="mt-6 text-xs leading-5 text-[#70766d]">By continuing, you agree to the <Link href="/terms" className="underline hover:text-[#1d211c]">terms</Link> and acknowledge the <Link href="/privacy" className="underline hover:text-[#1d211c]">privacy notice</Link>.</p>
-      </div>
-    </main><Footer /></>
+        <p className="mt-6 text-xs leading-5 text-[#737373]">By continuing, you agree to the <Link href="/terms" className="underline hover:text-black">terms</Link> and acknowledge the <Link href="/privacy" className="underline hover:text-black">privacy notice</Link>.</p>
+        </div>
+      </section>
+      <aside className="hairline-grid hidden border-l border-[#e5e5e5] bg-[#fafafa] p-14 lg:flex lg:flex-col lg:justify-center" aria-label="EzDeploy workflow">
+        <div className="mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-[#d4d4d4] bg-white shadow-[0_24px_70px_rgba(0,0,0,.07)]">
+          <div className="border-b border-[#e5e5e5] px-5 py-4 text-xs font-medium">What happens next</div>
+          {[["01","Choose a repository","EzDeploy checks the build contract before starting."],["02","Follow the build","Queue, build, upload, and edge publication stay visible."],["03","Open the URL","The site is marked live only after CloudFront is ready."]].map(([number,title,body]) => <div key={number} className="grid grid-cols-[40px_1fr] gap-4 border-b border-[#e5e5e5] px-5 py-6 last:border-0"><span className="font-mono text-xs text-[#737373]">{number}</span><div><p className="text-sm font-medium">{title}</p><p className="mt-1 text-xs leading-5 text-[#737373]">{body}</p></div></div>)}
+        </div>
+      </aside>
+    </main>
   );
 }
 
 export default function SignInPage() {
-  return <Suspense fallback={<div className="min-h-dvh animate-pulse bg-[#f4f1e9]" aria-label="Loading sign in" />}><SignInContent /></Suspense>;
+  return <Suspense fallback={<div className="min-h-dvh animate-pulse bg-[#fafafa]" aria-label="Loading sign in" />}><SignInContent /></Suspense>;
 }
 
 function GoogleMark() {

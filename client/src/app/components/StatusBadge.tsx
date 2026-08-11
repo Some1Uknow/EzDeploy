@@ -4,14 +4,14 @@ interface Props {
 
 const labels = { success: "Ready", error: "Failed", pending: "Building", queued: "Queued", publishing: "Publishing", deleting: "Deleting" };
 const styles = {
-  success: "bg-emerald-100 text-emerald-900",
-  error: "bg-red-100 text-red-900",
-  pending: "bg-amber-100 text-amber-950",
-  queued: "bg-[#e8e4da] text-[#565c53]",
-  publishing: "bg-blue-100 text-blue-950",
-  deleting: "bg-[#e8e4da] text-[#565c53]",
+  success: "border border-emerald-200 bg-emerald-50 text-emerald-800",
+  error: "border border-red-200 bg-red-50 text-red-800",
+  pending: "border border-[#d4d4d4] bg-white text-black",
+  queued: "border border-[#e5e5e5] bg-[#fafafa] text-[#525252]",
+  publishing: "border border-blue-200 bg-blue-50 text-blue-800",
+  deleting: "border border-[#e5e5e5] bg-[#fafafa] text-[#525252]",
 };
 
 export default function StatusBadge({ status }: Props) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-[0.25rem] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${styles[status]}`}><span aria-hidden className={`size-1.5 rounded-full ${["pending", "publishing"].includes(status) ? "animate-pulse bg-current" : "bg-current"}`} />{labels[status]}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${styles[status]}`}><span aria-hidden className={`size-1.5 rounded-full ${["pending", "publishing"].includes(status) ? "animate-pulse bg-current" : "bg-current"}`} />{labels[status]}</span>;
 }

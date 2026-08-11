@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-11T15:35:24Z",
+  "title": "Design System: EzDeploy",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Interface Ink", "canonical": "#0a0a0a", "tonalRamp": ["#0a0a0a", "#262626", "#404040", "#525252", "#737373", "#a3a3a3", "#d4d4d4", "#f5f5f5"] },
+      "solid-black": { "role": "primary", "displayName": "Deployment Black", "canonical": "#000000", "tonalRamp": ["#000000", "#171717", "#262626", "#404040", "#737373", "#a3a3a3", "#d4d4d4", "#fafafa"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#ffffff", "tonalRamp": ["#171717", "#404040", "#737373", "#a3a3a3", "#d4d4d4", "#e5e5e5", "#fafafa", "#ffffff"] },
+      "raised-paper": { "role": "neutral", "displayName": "Raised Paper", "canonical": "#fafafa", "tonalRamp": ["#171717", "#404040", "#737373", "#a3a3a3", "#d4d4d4", "#e5e5e5", "#f5f5f5", "#fafafa"] },
+      "muted-text": { "role": "neutral", "displayName": "Muted Text", "canonical": "#666666", "tonalRamp": ["#171717", "#262626", "#404040", "#525252", "#666666", "#a3a3a3", "#d4d4d4", "#f5f5f5"] },
+      "quiet-text": { "role": "neutral", "displayName": "Quiet Text", "canonical": "#737373", "tonalRamp": ["#171717", "#262626", "#404040", "#525252", "#737373", "#a3a3a3", "#d4d4d4", "#f5f5f5"] },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e5e5", "tonalRamp": ["#171717", "#404040", "#737373", "#a3a3a3", "#d4d4d4", "#e5e5e5", "#f5f5f5", "#fafafa"] },
+      "hairline-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "#d4d4d4", "tonalRamp": ["#171717", "#404040", "#737373", "#a3a3a3", "#bdbdbd", "#d4d4d4", "#e5e5e5", "#fafafa"] },
+      "success": { "role": "semantic", "displayName": "Confirmed Green", "canonical": "#15803d", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#16a34a", "#4ade80", "#bbf7d0", "#f0fdf4"] },
+      "danger": { "role": "semantic", "displayName": "Failure Red", "canonical": "#b91c1c", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Compact Promise", "purpose": "Short hero promises in a maximum of two desktop lines." },
+      "headline": { "displayName": "Editorial Headline", "purpose": "Page and section headings." },
+      "body": { "displayName": "Product Body", "purpose": "Explanation, guidance, and legal copy." },
+      "label": { "displayName": "System Label", "purpose": "Eyebrows, state categories, IDs, and logs." }
+    },
+    "shadows": [
+      { "name": "control", "value": "0 1px 2px rgba(0,0,0,0.14)", "purpose": "Subtle grounding for the primary action." },
+      { "name": "focal-surface", "value": "0 18px 45px rgba(0,0,0,0.06)", "purpose": "Hero workflow and other rare lifted demonstrations." }
+    ],
+    "motion": [
+      { "name": "state", "value": "160ms cubic-bezier(0.2, 0, 0, 1)", "purpose": "Hover and focus state changes." },
+      { "name": "surface-enter", "value": "520ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "One restrained first-viewport entrance." },
+      { "name": "live-progress", "value": "1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite", "purpose": "Active deployment phase signal." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one dominant action in a viewport tier.",
+      "html": "<button class=\"ds-button-primary\">Deploy a project</button>",
+      "css": ".ds-button-primary{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #000;border-radius:7px;background:#000;color:#fff;padding:10px 16px;font:550 14px Geist,Arial,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.14);transition:160ms cubic-bezier(.2,0,0,1)}.ds-button-primary:hover{background:#262626;border-color:#262626}.ds-button-primary:focus-visible{outline:2px solid #0a0a0a;outline-offset:2px}.ds-button-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A bounded alternative that never competes with the primary action.",
+      "html": "<button class=\"ds-button-secondary\">See how it works</button>",
+      "css": ".ds-button-secondary{min-height:40px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d4d4d4;border-radius:7px;background:#fff;color:#171717;padding:10px 16px;font:520 14px Geist,Arial,sans-serif;transition:160ms cubic-bezier(.2,0,0,1)}.ds-button-secondary:hover{border-color:#a3a3a3;background:#fafafa}.ds-button-secondary:focus-visible{outline:2px solid #0a0a0a;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A labeled repository or project field with no placeholder dependency.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-field\">Project ID <span>(optional)</span></label><input class=\"ds-field\" id=\"ds-field\" />",
+      "css": ".ds-field-label{display:block;margin-bottom:8px;color:#0a0a0a;font:500 14px Geist,Arial,sans-serif}.ds-field-label span{color:#737373;font-weight:400}.ds-field{width:100%;border:1px solid #d4d4d4;border-radius:7px;background:#fff;color:#0a0a0a;padding:12px 14px;font:400 14px Geist,Arial,sans-serif;transition:160ms cubic-bezier(.2,0,0,1)}.ds-field:focus{border-color:#000;outline:2px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Ready Status",
+      "kind": "chip",
+      "description": "A compact semantic repository or deployment state.",
+      "html": "<span class=\"ds-status-ready\"><span></span>Ready</span>",
+      "css": ".ds-status-ready{display:inline-flex;align-items:center;gap:6px;border:1px solid #bbf7d0;border-radius:6px;background:#f0fdf4;color:#166534;padding:4px 8px;font:400 10px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase}.ds-status-ready span{width:6px;height:6px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Workspace Navigation",
+      "kind": "nav",
+      "description": "The focused post-login shell without marketing links.",
+      "html": "<nav class=\"ds-app-nav\"><a class=\"ds-brand\" href=\"#\"><svg viewBox=\"0 0 28 28\" aria-hidden=\"true\"><path d=\"M3 4h15l4 4H3V4Zm0 8h11l4 4H3v-4Zm0 8h15l4 4H3v-4Zm14-17 8 8h-5V8h-3V3Z\"/></svg>EzDeploy</a><span>Deployments</span><div><a href=\"#\">Docs</a><button>Sign out</button></div></nav>",
+      "css": ".ds-app-nav{height:64px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:400 14px Geist,Arial,sans-serif}.ds-brand{display:inline-flex;align-items:center;gap:10px;color:#000;text-decoration:none;font-weight:600}.ds-brand svg{width:24px;height:24px;fill:currentColor}.ds-app-nav>span{border-left:1px solid #e5e5e5;padding-left:16px;color:#737373}.ds-app-nav>div{display:flex;align-items:center;gap:8px;margin-left:auto}.ds-app-nav a,.ds-app-nav button{border:0;border-radius:7px;background:transparent;color:#525252;padding:9px;text-decoration:none}.ds-app-nav a:hover,.ds-app-nav button:hover{background:#f5f5f5;color:#000}.ds-app-nav :focus-visible{outline:2px solid #000;outline-offset:2px}"
+    },
+    {
+      "name": "Deployment Lifecycle",
+      "kind": "custom",
+      "description": "The shared visible queue-to-live state vocabulary.",
+      "html": "<ol class=\"ds-lifecycle\"><li><i>✓</i><div><strong>Build</strong><span>Run the repository build</span></div></li><li><i>✓</i><div><strong>Upload</strong><span>Validate generated files</span></div></li><li><i>•</i><div><strong>Edge publish</strong><span>Activate CloudFront</span></div></li></ol>",
+      "css": ".ds-lifecycle{margin:0;padding:8px 20px;list-style:none;border:1px solid #d4d4d4;border-radius:8px;background:#fff;font-family:Geist,Arial,sans-serif}.ds-lifecycle li{position:relative;display:flex;gap:12px;padding:14px 0}.ds-lifecycle li:not(:last-child)::after{content:'';position:absolute;left:9px;top:34px;width:1px;height:calc(100% - 14px);background:#d4d4d4}.ds-lifecycle i{position:relative;z-index:1;display:grid;width:19px;height:19px;place-items:center;border-radius:50%;background:#15803d;color:#fff;font-size:11px;font-style:normal}.ds-lifecycle strong{display:block;color:#0a0a0a;font-size:14px;font-weight:550}.ds-lifecycle span{display:block;margin-top:2px;color:#737373;font-size:12px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Visible Pipeline",
+    "overview": "EzDeploy looks like the product behaves: direct, inspectable, and narrowly engineered. The system uses a white technical canvas, black actions, exact hairlines, and restrained semantic color so the deployment path—not decoration—owns attention.",
+    "keyCharacteristics": [
+      "Monochrome by default, with semantic color reserved for system state.",
+      "One obvious primary action per viewport tier.",
+      "Hairline-separated structure in place of decorative containers.",
+      "Deployment phases and real output shown instead of generic loading states.",
+      "Original geometric branding; never reuse a competitor's signature silhouette."
+    ],
+    "rules": [
+      { "name": "The Semantic Rarity Rule", "body": "Green, red, and blue describe real state. They never decorate marketing copy or create false emphasis.", "section": "colors" },
+      { "name": "The Short Promise Rule", "body": "Display type states one claim. Detail moves into supporting copy or product proof.", "section": "typography" },
+      { "name": "The Shared Grid Rule", "body": "Major surfaces align to the same shell edges; asymmetry happens inside that grid.", "section": "layout" },
+      { "name": "The Flat-by-Default Rule", "body": "A shadow must communicate a lifted focal surface. It is never a generic card preset.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do align every major surface to the shared shell and mobile gutter.",
+      "Do label examples explicitly and use real product terminology.",
+      "Do keep post-login navigation operational and compact.",
+      "Do respect reduced motion while preserving state through text and shape."
+    ],
+    "donts": [
+      "Don't invent proof, timings, deployment URLs, charts, or pricing.",
+      "Don't use gradients, glassmorphism, decorative blobs, or colored marketing accents.",
+      "Don't hide long-running publication behind a generic loader.",
+      "Don't copy Vercel's triangle or exact page composition."
+    ]
+  }
+}

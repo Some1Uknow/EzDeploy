@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Github, LoaderCircle } from "lucide-react";
+import { SpinnerGap } from "@phosphor-icons/react";
 import { signIn } from "@/lib/auth-client";
 import { handleApiError } from "@/lib/api";
 import { useGitHubRepositories, type GitHubRepository } from "@/lib/hooks/useGitHubRepositories";
@@ -82,10 +82,10 @@ export default function DeployForm({ onDeploymentStart, onClose }: DeployFormPro
   }
 
   return (
-    <form onSubmit={submit} className="rounded-[0.65rem] border border-[#d9d6cd] bg-[#fbfaf6] p-5 sm:p-7">
-      <div className="grid grid-cols-2 rounded-[0.4rem] bg-[#eae6dc] p-1" aria-label="Repository input method">
-        <button type="button" onClick={() => setMode("github")} aria-pressed={mode === "github"} className={`rounded-[0.3rem] px-3 py-2 text-sm font-medium ${mode === "github" ? "bg-[#fbfaf6] text-[#1d211c] shadow-sm" : "text-[#62685f]"}`}>Browse GitHub</button>
-        <button type="button" onClick={() => setMode("url")} aria-pressed={mode === "url"} className={`rounded-[0.3rem] px-3 py-2 text-sm font-medium ${mode === "url" ? "bg-[#fbfaf6] text-[#1d211c] shadow-sm" : "text-[#62685f]"}`}>Paste URL</button>
+    <form onSubmit={submit} className="min-w-0 rounded-lg border border-[#d4d4d4] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04)] sm:p-7">
+      <div className="grid grid-cols-2 rounded-md bg-[#f5f5f5] p-1" aria-label="Repository input method">
+        <button type="button" onClick={() => setMode("github")} aria-pressed={mode === "github"} className={`rounded-[5px] px-3 py-2 text-sm font-medium ${mode === "github" ? "border border-[#d4d4d4] bg-white text-black shadow-sm" : "text-[#666] hover:text-black"}`}>Browse GitHub</button>
+        <button type="button" onClick={() => setMode("url")} aria-pressed={mode === "url"} className={`rounded-[5px] px-3 py-2 text-sm font-medium ${mode === "url" ? "border border-[#d4d4d4] bg-white text-black shadow-sm" : "text-[#666] hover:text-black"}`}>Paste URL</button>
       </div>
 
       <div className="mt-6">
@@ -94,23 +94,23 @@ export default function DeployForm({ onDeploymentStart, onClose }: DeployFormPro
         ) : (
           <div>
             <label htmlFor="git-url" className="text-sm font-medium">Public GitHub repository URL</label>
-            <input id="git-url" type="url" value={gitUrl} onChange={(event) => setGitUrl(event.target.value)} autoComplete="url" className="mt-2 w-full rounded-[0.4rem] border border-[#c9c5bb] bg-white px-3.5 py-3 text-sm focus:border-[#d4512f]" />
-            <p className="mt-2 text-xs leading-5 text-[#70766d]">Format: https://github.com/owner/repository.git. EzDeploy checks the root build configuration before starting.</p>
+            <input id="git-url" type="url" value={gitUrl} onChange={(event) => setGitUrl(event.target.value)} autoComplete="url" className="mt-2 w-full rounded-md border border-[#d4d4d4] bg-white px-3.5 py-3 text-sm focus:border-black" />
+            <p className="mt-2 text-xs leading-5 text-[#737373]">EzDeploy checks the root build configuration before starting.</p>
           </div>
         )}
       </div>
 
       <div className="mt-6">
-        <label htmlFor="project-slug" className="text-sm font-medium">Project ID <span className="font-normal text-[#70766d]">(optional)</span></label>
-        <input id="project-slug" value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} maxLength={63} spellCheck={false} className="mt-2 w-full rounded-[0.4rem] border border-[#c9c5bb] bg-white px-3.5 py-3 font-mono text-sm focus:border-[#d4512f]" />
-        <p className="mt-2 text-xs text-[#70766d]">Lowercase letters, numbers, and hyphens. A name is generated if left blank.</p>
+        <label htmlFor="project-slug" className="text-sm font-medium">Project ID <span className="font-normal text-[#737373]">(optional)</span></label>
+        <input id="project-slug" value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} maxLength={63} spellCheck={false} className="mt-2 w-full rounded-md border border-[#d4d4d4] bg-white px-3.5 py-3 font-mono text-sm focus:border-black" />
+        <p className="mt-2 text-xs text-[#737373]">Lowercase letters, numbers, and hyphens.</p>
       </div>
 
       {error && <p role="alert" className="mt-5 rounded-[0.4rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-      <div className="mt-7 flex flex-wrap justify-end gap-3">
-        {onClose && <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-medium text-[#62685f] hover:text-[#1d211c]">Cancel</button>}
-        <button type="submit" disabled={submitting || (mode === "github" && !repository)} className="inline-flex min-w-36 items-center justify-center gap-2 rounded-[0.4rem] bg-[#1d211c] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#343a32] disabled:opacity-45">
-          {submitting && <LoaderCircle className="size-4 animate-spin" />}{submitting ? "Starting build" : "Deploy project"}
+      <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-[#e5e5e5] pt-5">
+        {onClose && <button type="button" onClick={onClose} className="button-secondary">Cancel</button>}
+        <button type="submit" disabled={submitting || (mode === "github" && !repository)} className="button-primary min-w-36 disabled:cursor-not-allowed disabled:opacity-45">
+          {submitting && <SpinnerGap size={16} className="animate-spin" />}{submitting ? "Starting build" : "Deploy project"}
         </button>
       </div>
     </form>

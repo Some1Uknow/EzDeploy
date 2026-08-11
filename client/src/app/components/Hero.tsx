@@ -1,45 +1,65 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle, GithubLogo, GlobeHemisphereWest } from "@phosphor-icons/react/dist/ssr";
+
+const phases = [
+  ["Build", "Install dependencies and run the repository build"],
+  ["Upload", "Validate and upload the generated static files"],
+  ["Edge publish", "Create a private S3 origin behind CloudFront"],
+  ["Live", "Show the URL after AWS confirms publication"],
+];
 
 export default function Hero() {
   return (
-    <section className="overflow-hidden border-b border-[#d9d6cd]">
-      <div className="mx-auto grid max-w-6xl gap-14 px-5 pb-20 pt-20 lg:grid-cols-[1.08fr_.92fr] lg:items-center lg:px-8 lg:pb-28 lg:pt-28">
-        <div>
-          <p className="mb-6 font-mono text-xs uppercase tracking-[0.18em] text-[#a83b20]">Public static projects · GitHub</p>
-          <h1 className="max-w-[12ch] text-5xl font-semibold leading-[0.98] tracking-[-0.06em] text-balance sm:text-6xl lg:text-7xl">
-            Ship the site. Keep the build in view.
+    <section className="border-b border-[#e5e5e5] bg-white">
+      <div className="page-shell grid gap-12 py-16 md:py-20 lg:grid-cols-[1.12fr_.88fr] lg:items-center lg:gap-16 lg:py-20">
+        <div className="surface-enter">
+          <p className="eyebrow">Static deployments from GitHub</p>
+          <h1 className="mt-6 max-w-[15ch] text-[clamp(3rem,5.5vw,4.75rem)] font-semibold leading-[.96] tracking-[-0.065em] text-balance">
+            Deploy your website with 1 click.
           </h1>
-          <p className="mt-7 max-w-[58ch] text-lg leading-8 text-[#62685f] text-pretty">
-            Choose a public GitHub repository, follow the build output as it happens, and get a shareable URL when the static bundle is ready.
+          <p className="mt-7 max-w-[36rem] text-lg leading-8 text-[#666] text-pretty">
+            Connect a public GitHub repository. EzDeploy builds it, publishes it, and gives you a URL.
           </p>
-          <div className="mt-9 flex flex-wrap items-center gap-5">
-            <Link href="/signin?redirect=/dashboard" className="inline-flex items-center gap-2 rounded-[0.45rem] bg-[#d4512f] px-5 py-3 font-medium text-white hover:bg-[#a83b20] active:translate-y-px">
-              Deploy a project <ArrowRight className="size-4" />
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Link href="/signin?redirect=/dashboard" className="button-primary px-5">
+              Deploy a project <ArrowRight size={16} weight="bold" />
             </Link>
-            <Link href="/documentation" className="font-medium text-[#1d211c] underline decoration-[#bbb6aa] hover:decoration-[#d4512f]">Read the deployment guide</Link>
+            <Link href="#how-it-works" className="button-secondary px-5">See how it works</Link>
           </div>
-          <p className="mt-6 text-sm text-[#70766d]">Built for public npm projects that produce a static output directory. No credit card required.</p>
+          <p className="mt-5 text-xs leading-5 text-[#737373]">Public repositories · Static output · No credit card</p>
         </div>
 
-        <div className="relative lg:translate-x-8">
-          <div aria-label="Example deployment output" className="overflow-hidden rounded-[0.75rem] border border-[#2d322b] bg-[#1d211c] shadow-[0_28px_80px_rgba(54,48,36,0.18)]">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 text-xs text-white/60">
-              <span className="font-mono">field-notes / main</span>
-              <span className="rounded-[0.25rem] bg-[#d4512f]/20 px-2 py-1 text-[#f3ae9c]">building</span>
-            </div>
-            <div className="space-y-4 p-6 font-mono text-[13px] leading-6 sm:p-8">
-              <p className="text-white/45"><span className="mr-4 text-white/25">01</span>Repository cloned</p>
-              <p className="text-white/70"><span className="mr-4 text-white/25">02</span>npm ci</p>
-              <p className="text-white/70"><span className="mr-4 text-white/25">03</span>npm run build</p>
-              <p className="text-[#f3ae9c]"><span className="mr-4 text-white/25">04</span>Uploading 37 build files</p>
-              <div className="mt-7 border-t border-white/10 pt-5">
-                <p className="text-white">Publishing to CloudFront</p>
-                <p className="mt-1 text-[#a9bca3]">The public URL appears when propagation finishes.</p>
-              </div>
+        <div aria-label="Example deployment workflow" className="surface-enter-delayed overflow-hidden rounded-lg border border-[#d4d4d4] bg-white shadow-[0_18px_45px_rgba(0,0,0,.06)]">
+          <div className="flex items-center justify-between border-b border-[#e5e5e5] px-5 py-3.5">
+            <span className="text-xs font-medium text-[#525252]">Example workflow</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#737373]"><span className="size-1.5 rounded-full bg-[#16a34a]" />Complete</span>
+          </div>
+          <div className="flex items-center gap-3 border-b border-[#e5e5e5] px-5 py-4">
+            <span className="grid size-8 place-items-center rounded-md border border-[#e5e5e5]"><GithubLogo size={17} weight="fill" /></span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">some1uknow/ezdeploy-react-test</p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#737373]">main · public repository</p>
             </div>
           </div>
-          <div className="absolute -bottom-8 -left-10 -z-10 h-40 w-40 rounded-full bg-[#d4512f]/15 blur-3xl" />
+          <ol className="px-5 py-2">
+            {phases.map(([title, body], index) => (
+              <li key={title} className="relative flex gap-3 py-3.5">
+                {index < phases.length - 1 && <span aria-hidden className="absolute left-[9px] top-8 h-[calc(100%-1rem)] w-px bg-[#d4d4d4]" />}
+                <CheckCircle className="relative z-10 mt-0.5 shrink-0 bg-white text-[#15803d]" size={19} weight="fill" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{title}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-[#737373]">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="flex items-center gap-3 border-t border-[#e5e5e5] bg-[#fafafa] px-5 py-4">
+            <GlobeHemisphereWest size={18} className="shrink-0 text-[#525252]" />
+            <div>
+              <p className="text-xs font-medium">Dedicated CloudFront URL</p>
+              <p className="mt-0.5 text-[11px] text-[#737373]">Created only after the edge distribution is ready</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
