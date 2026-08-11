@@ -207,7 +207,7 @@ Each project currently receives a CloudFront distribution. AWS distribution and 
 
 Issues and focused pull requests are welcome.
 
-1. Fork the repository and create a branch from `main`.
+1. Fork the repository and create a branch from the repository's default branch.
 2. Keep changes scoped to one concern.
 3. Add or update tests for behavior changes.
 4. Run the verification commands relevant to the files you changed.
