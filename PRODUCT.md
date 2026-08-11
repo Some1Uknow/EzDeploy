@@ -37,7 +37,7 @@ The product name is EzDeploy. Product copy is simple, direct, and technically ho
 
 ## Evidence on Hand
 
-The repository contains the working dashboard, GitHub repository discovery and compatibility checks, real deployment lifecycle UI, friends-beta limits, production architecture documentation, and automated tests. The live beta is at `https://ezdeploy-prod.vercel.app`. There are no approved customer logos, testimonials, adoption metrics, benchmarks, or pricing claims; future surfaces must not fabricate them.
+The repository contains the working dashboard, GitHub repository discovery and compatibility checks, real deployment lifecycle UI, friends-beta limits, production architecture documentation, and automated tests. The live beta is at `https://ezdeploy.raghav.codes`. There are no approved customer logos, testimonials, adoption metrics, benchmarks, or pricing claims; future surfaces must not fabricate them.
 
 ## Product Principles
 

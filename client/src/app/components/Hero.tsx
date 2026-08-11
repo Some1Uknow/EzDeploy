@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle, GithubLogo, GlobeHemisphereWest } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, CheckCircle, GithubLogo, GlobeHemisphereWest, Lightning } from "@phosphor-icons/react/dist/ssr";
 
 const phases = [
-  ["Build", "Install dependencies and run the repository build"],
-  ["Upload", "Validate and upload the generated static files"],
-  ["Edge publish", "Create a private S3 origin behind CloudFront"],
-  ["Live", "Show the URL after AWS confirms publication"],
+  { icon: GithubLogo, title: "Choose a project", body: "Pick a compatible public GitHub repository." },
+  { icon: Lightning, title: "We deploy it", body: "EzDeploy builds and publishes your website." },
+  { icon: GlobeHemisphereWest, title: "Share your URL", body: "Open your live site and send the link." },
 ];
 
 export default function Hero() {
@@ -26,39 +25,31 @@ export default function Hero() {
             </Link>
             <Link href="#how-it-works" className="button-secondary px-5">See how it works</Link>
           </div>
-          <p className="mt-5 text-xs leading-5 text-[#737373]">Public repositories · Static output · No credit card</p>
+          <p className="mt-5 text-xs leading-5 text-[#737373]">Public repositories · Static websites · No credit card</p>
         </div>
 
-        <div aria-label="Example deployment workflow" className="surface-enter-delayed overflow-hidden rounded-lg border border-[#d4d4d4] bg-white shadow-[0_18px_45px_rgba(0,0,0,.06)]">
-          <div className="flex items-center justify-between border-b border-[#e5e5e5] px-5 py-3.5">
-            <span className="text-xs font-medium text-[#525252]">Example workflow</span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#737373]"><span className="size-1.5 rounded-full bg-[#16a34a]" />Complete</span>
+        <div aria-label="How EzDeploy works" className="surface-enter-delayed overflow-hidden rounded-lg border border-[#d4d4d4] bg-white shadow-[0_18px_45px_rgba(0,0,0,.06)]">
+          <div className="border-b border-[#e5e5e5] px-5 py-4">
+            <h2 className="text-sm font-medium">How it works</h2>
           </div>
-          <div className="flex items-center gap-3 border-b border-[#e5e5e5] px-5 py-4">
-            <span className="grid size-8 place-items-center rounded-md border border-[#e5e5e5]"><GithubLogo size={17} weight="fill" /></span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">some1uknow/ezdeploy-react-test</p>
-              <p className="mt-0.5 font-mono text-[11px] text-[#737373]">main · public repository</p>
-            </div>
-          </div>
-          <ol className="px-5 py-2">
-            {phases.map(([title, body], index) => (
-              <li key={title} className="relative flex gap-3 py-3.5">
-                {index < phases.length - 1 && <span aria-hidden className="absolute left-[9px] top-8 h-[calc(100%-1rem)] w-px bg-[#d4d4d4]" />}
-                <CheckCircle className="relative z-10 mt-0.5 shrink-0 bg-white text-[#15803d]" size={19} weight="fill" />
-                <div className="min-w-0">
+          <ol className="px-5 py-3">
+            {phases.map(({ icon: Icon, title, body }, index) => (
+              <li key={title} className={`hero-workflow-step hero-workflow-step-${index + 1} relative flex gap-4 rounded-lg px-3 py-4`}>
+                {index < phases.length - 1 && <span aria-hidden className="absolute left-[30px] top-12 h-[calc(100%-1.25rem)] w-px bg-[#d4d4d4]" />}
+                <span className="hero-workflow-icon relative z-10 grid size-9 shrink-0 place-items-center rounded-md border border-[#d4d4d4] bg-white">
+                  <Icon size={18} weight={index === 0 ? "fill" : "regular"} />
+                  <CheckCircle className="hero-workflow-check absolute -bottom-1 -right-1 bg-white text-[#15803d]" size={14} weight="fill" />
+                </span>
+                <div className="min-w-0 pt-0.5">
                   <p className="text-sm font-medium">{title}</p>
-                  <p className="mt-0.5 text-xs leading-5 text-[#737373]">{body}</p>
+                  <p className="mt-1 text-xs leading-5 text-[#737373]">{body}</p>
                 </div>
               </li>
             ))}
           </ol>
-          <div className="flex items-center gap-3 border-t border-[#e5e5e5] bg-[#fafafa] px-5 py-4">
-            <GlobeHemisphereWest size={18} className="shrink-0 text-[#525252]" />
-            <div>
-              <p className="text-xs font-medium">Dedicated CloudFront URL</p>
-              <p className="mt-0.5 text-[11px] text-[#737373]">Created only after the edge distribution is ready</p>
-            </div>
+          <div className="hero-workflow-result flex items-center gap-3 border-t border-[#e5e5e5] bg-[#fafafa] px-5 py-4">
+            <span className="hero-workflow-live-dot size-2 rounded-full bg-[#15803d]" />
+            <p className="text-xs font-medium">Your website is live</p>
           </div>
         </div>
       </div>

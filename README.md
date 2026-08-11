@@ -4,10 +4,10 @@
 
 **Deploy public static web projects from GitHub to an isolated CloudFront URL.**
 
-[Live beta](https://ezdeploy-prod.vercel.app) · [Deployment guide](infra/terraform/README.md) · [Report an issue](https://github.com/Some1Uknow/EzDeploy/issues)
+[Live beta](https://ezdeploy.raghav.codes) · [Deployment guide](infra/terraform/README.md) · [Report an issue](https://github.com/Some1Uknow/EzDeploy/issues)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d211c.svg)](LICENSE)
-[![Frontend: Vercel](https://img.shields.io/badge/frontend-Vercel-000000.svg)](https://ezdeploy-prod.vercel.app)
+[![Frontend: Vercel](https://img.shields.io/badge/frontend-Vercel-000000.svg)](https://ezdeploy.raghav.codes)
 [![Infrastructure: Terraform](https://img.shields.io/badge/infrastructure-Terraform-7b42bc.svg)](infra/terraform)
 
 </div>
@@ -29,7 +29,7 @@ The current release is a **friends beta**, not a general-purpose Vercel replacem
 
 ## Try it
 
-1. Open [ezdeploy-prod.vercel.app](https://ezdeploy-prod.vercel.app) and sign in with GitHub.
+1. Open [ezdeploy.raghav.codes](https://ezdeploy.raghav.codes) and sign in with GitHub.
 2. Choose a repository marked **Ready**, or paste a public GitHub HTTPS URL.
 3. Start the deployment and follow the live queue → build → upload → edge-publish timeline.
 4. Open the generated `https://d….cloudfront.net` URL after CloudFront propagation completes.

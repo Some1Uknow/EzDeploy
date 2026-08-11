@@ -1,10 +1,10 @@
 import { CloudCheck, GitBranch, ListChecks, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 
 const features = [
-  { icon: ListChecks, title: "Know before you deploy", body: "Repository checks explain whether the project is ready, needs static-export configuration, or is not supported." },
-  { icon: ShieldCheck, title: "One isolated build", body: "Every deployment runs in a fresh, unprivileged Fargate task that exits after success, failure, or timeout." },
-  { icon: GitBranch, title: "Follow every phase", body: "Queue, build, upload, edge publication, and retained build output stay attached to the project." },
-  { icon: CloudCheck, title: "Publish behind CloudFront", body: "Static files stay in private S3 storage and become public through a dedicated CloudFront address." },
+  { icon: ListChecks, title: "Know before you start", body: "EzDeploy checks whether your project is ready and explains what needs attention." },
+  { icon: ShieldCheck, title: "A clean build every time", body: "Each deployment starts fresh, so one project cannot interfere with another." },
+  { icon: GitBranch, title: "Watch it happen", body: "See what EzDeploy is doing and keep the build output if something goes wrong." },
+  { icon: CloudCheck, title: "Ready to share", body: "Open your published website from the dashboard as soon as it is live." },
 ];
 
 export default function Features() {
@@ -15,7 +15,7 @@ export default function Features() {
           <div>
             <p className="eyebrow">Built for clarity</p>
             <h2 className="mt-5 max-w-[12ch] text-4xl font-semibold leading-[1.02] tracking-[-0.055em] sm:text-5xl">Nothing important is hidden.</h2>
-            <p className="mt-6 max-w-sm text-sm leading-6 text-[#666]">EzDeploy is narrow on purpose: public repositories, static output, visible build state, and a real URL.</p>
+            <p className="mt-6 max-w-sm text-sm leading-6 text-[#666]">You always know whether your project is ready, what is happening, and when your website is live.</p>
           </div>
           <div className="grid border-l border-t border-[#d4d4d4] sm:grid-cols-2">
             {features.map(({ icon: Icon, title, body }) => (
