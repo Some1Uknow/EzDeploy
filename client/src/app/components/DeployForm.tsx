@@ -6,6 +6,7 @@ import { signIn } from "@/lib/auth-client";
 import { handleApiError } from "@/lib/api";
 import { useGitHubRepositories, type GitHubRepository } from "@/lib/hooks/useGitHubRepositories";
 import { useProjects } from "@/lib/hooks/useProjects";
+import type { RepositoryCompatibility } from "@/lib/repository-compatibility";
 import RepositorySelector from "./RepositorySelector";
 
 interface DeployFormProps {
@@ -51,6 +52,22 @@ export default function DeployForm({ onDeploymentStart, onClose }: DeployFormPro
 
     setSubmitting(true);
     try {
+      if (mode === "url") {
+        const compatibilityResponse = await fetch("/api/github/repositories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repositoryUrl }),
+        });
+        const compatibilityBody = await compatibilityResponse.json().catch(() => ({}));
+        if (!compatibilityResponse.ok) {
+          throw new Error(compatibilityBody.error || "Repository compatibility could not be checked.");
+        }
+        const compatibility = compatibilityBody.compatibility as RepositoryCompatibility;
+        if (compatibility.status !== "compatible") {
+          setError(`${compatibility.label}: ${compatibility.message}`);
+          return;
+        }
+      }
       const result = await createProject({
         gitURL: repositoryUrl,
         slug: slug || undefined,
@@ -78,7 +95,7 @@ export default function DeployForm({ onDeploymentStart, onClose }: DeployFormPro
           <div>
             <label htmlFor="git-url" className="text-sm font-medium">Public GitHub repository URL</label>
             <input id="git-url" type="url" value={gitUrl} onChange={(event) => setGitUrl(event.target.value)} autoComplete="url" className="mt-2 w-full rounded-[0.4rem] border border-[#c9c5bb] bg-white px-3.5 py-3 text-sm focus:border-[#d4512f]" />
-            <p className="mt-2 text-xs text-[#70766d]">Format: https://github.com/owner/repository.git</p>
+            <p className="mt-2 text-xs leading-5 text-[#70766d]">Format: https://github.com/owner/repository.git. EzDeploy checks the root build configuration before starting.</p>
           </div>
         )}
       </div>

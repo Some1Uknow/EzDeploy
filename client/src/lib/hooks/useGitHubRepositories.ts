@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@/lib/auth-client";
+import type { RepositoryCompatibility } from "@/lib/repository-compatibility";
 
 export interface GitHubRepository {
   id: number;
@@ -16,6 +17,7 @@ export interface GitHubRepository {
   pushed_at: string;
   default_branch: string;
   owner: { login: string; avatar_url: string };
+  compatibility: RepositoryCompatibility;
 }
 
 export function useGitHubRepositories() {

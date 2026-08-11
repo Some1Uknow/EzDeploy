@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --no-warnings --test src/lib/repository-compatibility.test.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",
