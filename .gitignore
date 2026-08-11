@@ -3,9 +3,6 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
 
 # Environment variables
 .env
@@ -13,6 +10,8 @@ pnpm-lock.yaml
 .env.development.local
 .env.test.local
 .env.production.local
+!.env.example
+!**/.env.example
 
 # Next.js (client folder)
 .next/
@@ -115,6 +114,7 @@ public
 
 # Serverless directories
 .serverless/
+.build/
 
 # FuseBox cache
 .fusebox/
@@ -157,6 +157,13 @@ docker-compose.override.yml
 
 # AWS
 .aws/
+
+# Terraform local state and plans
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
 
 # Temporary files
 *.tmp

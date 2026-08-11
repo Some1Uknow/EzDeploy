@@ -3,7 +3,7 @@ import {
   text,
   timestamp,
   boolean,
-  integer,
+  index,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -51,7 +51,9 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
-});
+}, (table) => [
+  index("account_user_provider_idx").on(table.userId, table.providerId),
+]);
 
 export const verification = pgTable("verification", {
   id: text("id").primaryKey(),
@@ -66,7 +68,7 @@ export const verification = pgTable("verification", {
   ),
 });
 
-const project = pgTable("project", {
+export const project = pgTable("project", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
@@ -84,4 +86,7 @@ const project = pgTable("project", {
   deployedAt: timestamp("deployed_at"),
   logs: text("logs").$defaultFn(() => "[]"),
   status: text("status").$defaultFn(() => "pending"),
-});
+}, (table) => [
+  index("project_user_created_idx").on(table.userId, table.createdAt),
+  index("project_status_updated_idx").on(table.status, table.updatedAt),
+]);

@@ -4,34 +4,26 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",
-    "@radix-ui/react-slot": "^1.2.3",
-    "better-auth": "^1.2.8",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "dotenv": "^16.5.0",
-    "drizzle-orm": "^0.43.1",
+    "better-auth": "1.6.26",
+    "drizzle-orm": "0.45.2",
     "lucide-react": "^0.511.0",
-    "motion": "^12.17.0",
-    "next": "15.3.2",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "socket.io-client": "^4.8.1",
-    "tailwind-merge": "^3.3.1"
+    "next": "16.3.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "drizzle-kit": "^0.31.1",
+    "dotenv": "^16.5.0",
     "tailwindcss": "^4",
-    "tsx": "^4.19.4",
     "typescript": "^5"
   }
 }

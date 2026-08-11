@@ -3,7 +3,7 @@ const {
   text,
   timestamp,
   boolean,
-  integer,
+  index,
 } = require("drizzle-orm/pg-core");
 
 const user = pgTable("user", {
@@ -51,7 +51,9 @@ const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
-});
+}, (table) => [
+  index("account_user_provider_idx").on(table.userId, table.providerId),
+]);
 
 const verification = pgTable("verification", {
   id: text("id").primaryKey(),
@@ -81,10 +83,16 @@ const project = pgTable("project", {
     .references(() => user.id, { onDelete: "cascade" }),
   repoUrl: text("repo_url").notNull(),
   deployUrl: text("deploy_url"),
+  cloudfrontDistributionId: text("cloudfront_distribution_id"),
+  cloudfrontDomainName: text("cloudfront_domain_name"),
+  deletionRequestedAt: timestamp("deletion_requested_at"),
   deployedAt: timestamp("deployed_at"),
   logs: text("logs").$defaultFn(() => "[]"),
   status: text("status").$defaultFn(() => "pending"),
-});
+}, (table) => [
+  index("project_user_created_idx").on(table.userId, table.createdAt),
+  index("project_status_updated_idx").on(table.status, table.updatedAt),
+]);
 
 module.exports = {
   user,

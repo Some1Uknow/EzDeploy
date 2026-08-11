@@ -1,32 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "EzDeploy - Modern Cloud Deployment Platform",
-  description: "Deploy any web application from a Git repository with a single API call. Real-time build logs, automatic scaling, and subdomain routing.",
+  metadataBase: new URL(process.env.BETTER_AUTH_URL || "http://localhost:3000"),
+  title: { default: "EzDeploy — Static deployments from GitHub", template: "%s · EzDeploy" },
+  description:
+    "Build and publish public static web projects from GitHub, with live build output and a dedicated preview URL.",
+  openGraph: {
+    title: "EzDeploy — Static deployments from GitHub",
+    description: "Build, follow, and share a static deployment from one workspace.",
+    type: "website",
+  },
+  robots: { index: true, follow: true },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className="antialiased">
+        <a className="skip-link" href="#main-content">Skip to content</a>
         {children}
       </body>
     </html>

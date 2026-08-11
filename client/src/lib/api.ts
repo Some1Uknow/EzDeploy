@@ -1,28 +1,27 @@
-import { env, endpoints } from './config';
-
-const API_BASE_URL = env.API_BASE_URL;
+export type ProjectStatus =
+  | "queued"
+  | "building"
+  | "publishing"
+  | "deployed"
+  | "failed"
+  | "deleting";
 
 export interface Project {
   id: string;
   name: string;
-  description?: string;
-  userId: string;
+  description?: string | null;
   repoUrl: string;
-  status: "queued" | "building" | "deployed" | "failed";
-  deploy_url?: string;
+  deployUrl?: string | null;
+  status: ProjectStatus;
   createdAt: string;
   updatedAt?: string;
-  deployedAt?: string;
-  logs: Array<{
-    timestamp: string;
-    message: string;
-  }>;
+  deployedAt?: string | null;
+  logs: Array<{ timestamp: string; message: string; status?: ProjectStatus }>;
 }
 
 export interface CreateProjectRequest {
   gitURL: string;
   slug?: string;
-  userId?: string;
   name?: string;
   description?: string;
 }
@@ -33,132 +32,64 @@ export interface CreateProjectResponse {
     projectId: string;
     projectSlug: string;
     projectName: string;
-    url: string;
+    url: string | null;
     repoUrl: string;
     status: string;
     createdAt: string;
   };
   message?: string;
-  error?: string;
 }
 
 export interface ApiResponse<T> {
   status: "success" | "error";
   data?: T;
   message?: string;
-  error?: string;
 }
 
-// API Functions
-export const api = {  // Health check
-  async healthCheck(): Promise<{ status: string; timestamp: string }> {
-    const response = await fetch(`${API_BASE_URL}${endpoints.health}`);
-    if (!response.ok) {
-      throw new Error(`Health check failed: ${response.statusText}`);
-    }
-    return response.json();
-  },
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+    cache: "no-store",
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body.message || "The request could not be completed");
+  }
+  return body as T;
+}
 
-  // Create a new project
-  async createProject(data: CreateProjectRequest): Promise<CreateProjectResponse> {
-    const response = await fetch(`${API_BASE_URL}${endpoints.project}`, {
+export const api = {
+  createProject(data: CreateProjectRequest) {
+    return request<CreateProjectResponse>("/api/projects", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify(data),
     });
-
-    if (!response.ok) {
-      throw new Error(`Failed to create project: ${response.statusText}`);
-    }
-
-    return response.json();
   },
-
-  // Get all projects
-  async getAllProjects(userId?: string): Promise<ApiResponse<Project[]>> {
-    const url = new URL(`${API_BASE_URL}${endpoints.projects}`);
-    if (userId) {
-      url.searchParams.append("userId", userId);
-    }
-
-    const response = await fetch(url.toString());
-    if (!response.ok) {
-      throw new Error(`Failed to fetch projects: ${response.statusText}`);
-    }
-
-    return response.json();
+  getAllProjects() {
+    return request<ApiResponse<Project[]>>("/api/projects");
   },
-
-  // Get a specific project
-  async getProject(id: string): Promise<ApiResponse<Project>> {
-    const response = await fetch(`${API_BASE_URL}${endpoints.project}/${id}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch project: ${response.statusText}`);
-    }
-
-    return response.json();
+  getProject(id: string) {
+    return request<ApiResponse<Project>>(`/api/projects/${encodeURIComponent(id)}`);
   },
-
-  // Update project status
-  async updateProject(
-    id: string,
-    data: {
-      status?: string;
-      deployUrl?: string;
-      logMessage?: string;
-    }
-  ): Promise<ApiResponse<Project>> {
-    const response = await fetch(`${API_BASE_URL}${endpoints.project}/${id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to update project: ${response.statusText}`);
-    }
-
-    return response.json();
-  },
-
-  // Delete a project
-  async deleteProject(id: string): Promise<ApiResponse<any>> {
-    const response = await fetch(`${API_BASE_URL}${endpoints.project}/${id}`, {
-      method: "DELETE",
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to delete project: ${response.statusText}`);
-    }
-
-    return response.json();
+  deleteProject(id: string) {
+    return request<ApiResponse<{ id: string }>>(
+      `/api/projects/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
   },
 };
 
-// Utility function to handle API errors
-export const handleApiError = (error: any): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "An unexpected error occurred";
-};
+export const handleApiError = (error: unknown): string =>
+  error instanceof Error ? error.message : "An unexpected error occurred";
 
-// Status mapping utility
-export const mapStatus = (status: string): "success" | "error" | "pending" | "queued" => {
-  switch (status) {
-    case "deployed":
-      return "success";
-    case "failed":
-      return "error";
-    case "building":
-      return "pending";
-    case "queued":
-      return "queued";
-    default:
-      return "pending";
-  }
+export const mapStatus = (
+  status: ProjectStatus
+): "success" | "error" | "pending" | "queued" | "publishing" | "deleting" => {
+  if (status === "deployed") return "success";
+  if (status === "failed") return "error";
+  if (status === "queued") return "queued";
+  if (status === "publishing") return "publishing";
+  if (status === "deleting") return "deleting";
+  return "pending";
 };

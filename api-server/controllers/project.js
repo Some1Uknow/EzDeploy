@@ -1,360 +1,543 @@
 const { RunTaskCommand } = require("@aws-sdk/client-ecs");
-const { generateSlug } = require("random-word-slugs");
-const { eq } = require("drizzle-orm");
-const ecsClient = require("../services/ecs");
+const crypto = require("node:crypto");
+const { and, count, desc, eq, gt, inArray, ne, sql } = require("drizzle-orm");
 const { config } = require("../config");
+const {
+  appendBuildEvent,
+  appendSystemLog,
+  parseLogs,
+} = require("../domain/deployment-state");
 const { db } = require("../lib/db");
 const { project } = require("../lib/schema");
+const {
+  assertProjectId,
+  normalizeDescription,
+  normalizeGitHubRepositoryUrl,
+  normalizeProjectName,
+  normalizeProjectSlug,
+} = require("../lib/validation");
+const { signScopedToken } = require("../middleware/security");
+const ecsClient = require("../services/ecs");
+const {
+  deleteDisabledDistribution,
+  disableDistribution,
+  ensureDistribution,
+  getDistribution,
+} = require("../services/cloudfront");
+const { createProjectUploadUrl, deleteProjectFiles } = require("../services/storage");
 
-const healthCheck = (req, res) => {
-  res.json({ status: "healthy", timestamp: new Date().toISOString() });
-};
+const ACTIVE_DEPLOYMENT_TIMEOUT_MS = 30 * 60 * 1000;
+const BUILD_STATUSES = new Set(["queued", "building"]);
+const DELETABLE_STATUSES = new Set(["deployed", "failed"]);
+const PUBLIC_STATUSES = new Set([
+  "queued",
+  "building",
+  "publishing",
+  "deployed",
+  "failed",
+]);
+const MAX_ACTIVE_PROJECTS_PER_USER = 3;
+const MAX_PROJECTS_PER_USER = 200;
+const MAX_ACTIVE_BETA_PROJECTS = 90;
 
-const debugEcs = async (req, res) => {
+function healthCheck(_req, res) {
+  res.json({ status: "healthy", uptimeSeconds: Math.floor(process.uptime()) });
+}
+
+async function readinessCheck(_req, res) {
+  let timeout;
   try {
-    const testCommand = {
-      cluster: config.ECS.CLUSTER,
-      taskDefinition: config.ECS.TASK,
-    };
+    await Promise.race([
+      db.execute(sql`select 1`),
+      new Promise((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error("Database readiness timed out")),
+          3_000
+        );
+      }),
+    ]);
+    return res.json({ status: "ready" });
+  } catch {
+    return res.status(503).json({ status: "unavailable" });
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
 
-    res.json({
-      status: "debug",
-      config: {
-        cluster: config.ECS.CLUSTER,
-        task: config.ECS.TASK,
-        region: process.env.REGION,
-        hasCredentials: !!(process.env.ACCESS_KEY && process.env.SECRET_ACCESS),
+function publicProject(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    repoUrl: row.repoUrl,
+    deployUrl: row.deployUrl,
+    status: PUBLIC_STATUSES.has(row.status) ? row.status : "failed",
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deployedAt: row.deployedAt,
+    logs: parseLogs(row.logs),
+  };
+}
+
+function repositoryName(repositoryUrl) {
+  return repositoryUrl.split("/").pop().replace(/\.git$/, "");
+}
+
+function requestBase(req) {
+  const forwardedHost = req.get("x-forwarded-host");
+  const host = forwardedHost || req.get("host");
+  if (!host) throw new Error("Request host is unavailable");
+  const protocol = req.get("x-forwarded-proto") || req.protocol || "https";
+  return `${protocol}://${host}`.replace(/\/$/, "");
+}
+
+function buildTask(projectId, repositoryUrl, callbackBase) {
+  const callbackToken = signScopedToken(
+    { subject: projectId, scope: "build:logs" },
+    config.BUILD_SIGNING_SECRET,
+    { ttlSeconds: 2 * 60 * 60 }
+  );
+  return new RunTaskCommand({
+    cluster: config.ECS.CLUSTER,
+    taskDefinition: config.ECS.TASK,
+    launchType: "FARGATE",
+    count: 1,
+    networkConfiguration: {
+      awsvpcConfiguration: {
+        assignPublicIp: "ENABLED",
+        subnets: config.AWS.SUBNETS,
+        securityGroups: config.AWS.SECURITY_GROUPS,
       },
-      testCommand,
-    });
-  } catch (error) {
-    res.status(500).json({
-      status: "error",
-      error: error.message,
-    });
-  }
-};
+    },
+    overrides: {
+      containerOverrides: [
+        {
+          name: config.ECS.CONTAINER_NAME,
+          environment: [
+            { name: "GIT_REPOSITORY__URL", value: repositoryUrl },
+            { name: "PROJECT_ID", value: projectId },
+            {
+              name: "BUILD_CALLBACK_URL",
+              value: `${callbackBase}/internal/builds/${projectId}/logs`,
+            },
+            { name: "BUILD_CALLBACK_TOKEN", value: callbackToken },
+            {
+              name: "BUILD_UPLOAD_URL",
+              value: `${callbackBase}/internal/builds/${projectId}/upload-url`,
+            },
+          ],
+        },
+      ],
+    },
+  });
+}
 
-const createProject = async (req, res) => {
-  const { gitURL, slug, userId, name, description } = req.body;
-
-  // Validate required fields
-  if (!gitURL || typeof gitURL !== "string" || gitURL.trim() === "") {
-    return res.status(400).json({
-      status: "error",
-      message: "gitURL is required and must be a valid string",
-    });
-  }
-
-  // For now, we'll use a default userId if not provided (in production, this should come from authentication)
-  const projectUserId = userId;
-  const projectName = name || `Project ${new Date().toISOString()}`;
-  const projectSlug = slug ? slug : generateSlug();
-  const deployUrl = `http://${projectSlug}.localhost:8000`;
-
+async function createProject(req, res) {
+  let projectId;
+  let wasCreated = false;
   try {
-    console.log(`Creating project with URL: ${gitURL.trim()}`);
+    const repositoryUrl = normalizeGitHubRepositoryUrl(req.body?.gitURL);
+    projectId =
+      normalizeProjectSlug(req.body?.slug) ||
+      `site-${crypto.randomBytes(4).toString("hex")}`;
+    const name = normalizeProjectName(req.body?.name, repositoryName(repositoryUrl));
+    const description = normalizeDescription(req.body?.description);
+    const [[activeCount], [totalCount], [betaCount]] = await Promise.all([
+      db
+        .select({ value: count() })
+        .from(project)
+        .where(
+          and(
+            eq(project.userId, req.auth.userId),
+            inArray(project.status, ["queued", "building", "publishing"]),
+            gt(
+              project.updatedAt,
+              new Date(Date.now() - ACTIVE_DEPLOYMENT_TIMEOUT_MS)
+            )
+          )
+        ),
+      db
+        .select({ value: count() })
+        .from(project)
+        .where(eq(project.userId, req.auth.userId)),
+      db
+        .select({ value: count() })
+        .from(project)
+        .where(
+          inArray(project.status, [
+            "queued",
+            "building",
+            "publishing",
+            "deployed",
+            "deleting",
+          ])
+        ),
+    ]);
+    if (activeCount.value >= MAX_ACTIVE_PROJECTS_PER_USER) {
+      return res.status(429).json({
+        status: "error",
+        message: "Wait for an active deployment to finish before starting another",
+      });
+    }
+    if (totalCount.value >= MAX_PROJECTS_PER_USER) {
+      return res.status(409).json({
+        status: "error",
+        message: "Delete an older deployment before creating a new one",
+      });
+    }
+    if (betaCount.value >= MAX_ACTIVE_BETA_PROJECTS) {
+      return res.status(503).json({
+        status: "error",
+        message: "The friends beta is at capacity. Try again after a deployment is removed.",
+      });
+    }
+    const now = new Date();
+    const initialLogs = [
+      { timestamp: now.toISOString(), message: "Deployment queued" },
+    ];
 
-    // First, create the project record in the database
-    const [createdProject] = await db
+    const [created] = await db
       .insert(project)
       .values({
-        id: projectSlug,
-        name: projectName,
-        description: description || `Project for ${gitURL.trim()}`,
-        userId: projectUserId,
-        repoUrl: gitURL.trim(),
-        deployUrl: deployUrl,
-        deployedAt: new Date(),
+        id: projectId,
+        name,
+        description,
+        userId: req.auth.userId,
+        repoUrl: repositoryUrl,
+        deployUrl: null,
+        deployedAt: null,
         status: "queued",
-        logs: JSON.stringify([
-          {
-            timestamp: new Date().toISOString(),
-            message: "Project created and queued for deployment",
-          },
-        ]),
+        logs: JSON.stringify(initialLogs),
       })
       .returning();
+    wasCreated = true;
 
-    const command = new RunTaskCommand({
-      cluster: config.ECS.CLUSTER,
-      taskDefinition: config.ECS.TASK,
-      launchType: "FARGATE",
-      count: 1,      networkConfiguration: {
-        awsvpcConfiguration: {
-          assignPublicIp: "ENABLED",
-          subnets: config.AWS.SUBNETS,
-          securityGroups: config.AWS.SECURITY_GROUPS,
-        },
-      },
-      overrides: {
-        containerOverrides: [
-          {
-            name: "builder-image",
-            environment: [
-              {
-                name: "GIT_REPOSITORY__URL",
-                value: gitURL.trim(),
-              },
-              {
-                name: "PROJECT_ID",
-                value: projectSlug,
-              },
-              {
-                name: "REDIS_KEY",
-                value: process.env.REDIS_KEY,
-              },
-              {
-                name: "S3_BUCKET",
-                value: process.env.S3_BUCKET,
-              },
-              {
-                name: "S3_ACCESS_KEY",
-                value: process.env.S3_ACCESS_KEY,
-              },
-              {
-                name: "S3_SECRET_ACCESS_KEY",
-                value: process.env.S3_SECRET_ACCESS_KEY,
-              },
-              {
-                name: "S3_REGION",
-                value: process.env.S3_REGION,
-              },
-            ],
-          },
-        ],
-      },
-    });
-
-    await ecsClient.send(command);
-
-    // Update project status to building
+    await ecsClient.send(buildTask(projectId, repositoryUrl, requestBase(req)));
     await db
       .update(project)
-      .set({
-        status: "building",
-        updatedAt: new Date(),
-        logs: JSON.stringify([
-          ...JSON.parse(createdProject.logs || "[]"),
-          {
-            timestamp: new Date().toISOString(),
-            message: "ECS task started successfully",
-          },
-        ]),
-      })
-      .where(eq(project.id, projectSlug));
+      .set({ status: "building", updatedAt: new Date() })
+      .where(and(eq(project.id, projectId), eq(project.userId, req.auth.userId)));
 
-    return res.json({
+    return res.status(202).json({
       status: "queued",
       data: {
-        projectId: createdProject.id,
-        projectSlug,
-        projectName: createdProject.name,
-        url: `http://${projectSlug}.localhost:8000`,
-        repoUrl: createdProject.repoUrl,
+        projectId: created.id,
+        projectSlug: created.id,
+        projectName: created.name,
+        url: null,
+        repoUrl: created.repoUrl,
         status: "building",
-        createdAt: createdProject.createdAt,
+        createdAt: created.createdAt,
       },
     });
   } catch (error) {
-    console.error("Error creating project:", error);
-
-    // Update project status to failed if it was created
-    try {
+    if (wasCreated) {
+      const failureMessage = "The build worker could not be started";
       await db
         .update(project)
         .set({
           status: "failed",
           updatedAt: new Date(),
           logs: JSON.stringify([
-            {
-              timestamp: new Date().toISOString(),
-              message: `Deployment failed: ${error.message}`,
-            },
+            { timestamp: new Date().toISOString(), message: failureMessage },
           ]),
         })
-        .where(eq(project.id, projectSlug));
-    } catch (dbError) {
-      console.error("Error updating project status:", dbError);
+        .where(and(eq(project.id, projectId), eq(project.userId, req.auth.userId)))
+        .catch((dbError) =>
+          console.error("Failed to record deployment failure", {
+            projectId,
+            error: dbError.message,
+          })
+        );
     }
 
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to queue build task",
-      error: error.message,
-    });
-  }
-};
-
-// Get all projects (user-specific only)
-const getAllProjects = async (req, res) => {
-  try {
-    const { userId } = req.query;
-    
-    // Validate that userId is provided
-    if (!userId || typeof userId !== "string" || userId.trim() === "") {
-      return res.status(400).json({
+    if (error.code === "23505") {
+      return res.status(409).json({
         status: "error",
-        message: "userId is required to fetch projects",
-      });
-    }    
-    // Always filter by userId - never fetch all projects from all users
-    const projects = await db
-      .select()
-      .from(project)
-      .where(eq(project.userId, userId.trim()));
-
-    return res.json({
-      status: "success",
-      data: projects.map((p) => ({
-        ...p,
-        logs: JSON.parse(p.logs || "[]"),
-      })),
-    });
-  } catch (error) {
-    console.error("Error fetching projects:", error);
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to fetch projects",
-      error: error.message,
-    });
-  }
-};
-
-// Get a specific project
-const getProject = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const [projectData] = await db
-      .select()
-      .from(project)
-      .where(eq(project.id, id));
-
-    if (!projectData) {
-      return res.status(404).json({
-        status: "error",
-        message: "Project not found",
+        message: "That project name is already in use. Choose another name.",
       });
     }
-
-    return res.json({
-      status: "success",
-      data: {
-        ...projectData,
-        logs: JSON.parse(projectData.logs || "[]"),
-      },
-    });
-  } catch (error) {
-    console.error("Error fetching project:", error);
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to fetch project",
-      error: error.message,
-    });
-  }
-};
-
-// Update project status and logs
-const updateProjectStatus = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, deployUrl, logMessage } = req.body;
-
-    // Get current project data
-    const [currentProject] = await db
-      .select()
-      .from(project)
-      .where(eq(project.id, id));
-
-    if (!currentProject) {
-      return res.status(404).json({
-        status: "error",
-        message: "Project not found",
-      });
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ status: "error", message: error.message });
     }
 
-    const currentLogs = JSON.parse(currentProject.logs || "[]");
-    const updatedLogs = logMessage
-      ? [
-          ...currentLogs,
-          {
-            timestamp: new Date().toISOString(),
-            message: logMessage,
-          },
-        ]
-      : currentLogs;
-
-    const updateData = {
-      updatedAt: new Date(),
-      logs: JSON.stringify(updatedLogs),
-    };
-
-    if (status) updateData.status = status;
-    if (deployUrl) updateData.deployUrl = deployUrl;
-    if (status === "deployed") updateData.deployedAt = new Date();
-
-    const [updatedProject] = await db
-      .update(project)
-      .set(updateData)
-      .where(eq(project.id, id))
-      .returning();
-
-    return res.json({
-      status: "success",
-      data: {
-        ...updatedProject,
-        logs: JSON.parse(updatedProject.logs || "[]"),
-      },
-    });
-  } catch (error) {
-    console.error("Error updating project:", error);
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to update project",
+    console.error("Failed to create deployment", {
+      projectId,
       error: error.message,
     });
+    return res.status(503).json({
+      status: "error",
+      message: "We could not start this deployment. Try again in a moment.",
+    });
   }
-};
+}
 
-// Delete a project
-const deleteProject = async (req, res) => {
+async function markStale(row) {
+  if (
+    !BUILD_STATUSES.has(row.status) ||
+    Date.now() - new Date(row.updatedAt || row.createdAt).getTime() <
+      ACTIVE_DEPLOYMENT_TIMEOUT_MS
+  ) {
+    return row;
+  }
+
+  const logs = parseLogs(row.logs).concat({
+    timestamp: new Date().toISOString(),
+    message: "Build timed out before the worker reported completion",
+  });
+  const [updated] = await db
+    .update(project)
+    .set({ status: "failed", logs: JSON.stringify(logs), updatedAt: new Date() })
+    .where(and(eq(project.id, row.id), eq(project.status, row.status)))
+    .returning();
+  return updated || row;
+}
+
+async function getAllProjects(req, res) {
   try {
-    const { id } = req.params;
+    const rows = await db
+      .select()
+      .from(project)
+      .where(
+        and(eq(project.userId, req.auth.userId), ne(project.status, "deleting"))
+      )
+      .orderBy(desc(project.createdAt))
+      .limit(100);
+    const currentRows = await Promise.all(rows.map(markStale));
+    return res.json({ status: "success", data: currentRows.map(publicProject) });
+  } catch (error) {
+    console.error("Failed to list deployments", { error: error.message });
+    return res.status(500).json({
+      status: "error",
+      message: "Deployments could not be loaded",
+    });
+  }
+}
 
-    const [deletedProject] = await db
+async function getProject(req, res) {
+  try {
+    const id = assertProjectId(req.params.id);
+    const [row] = await db
+      .select()
+      .from(project)
+      .where(and(eq(project.id, id), eq(project.userId, req.auth.userId)))
+      .limit(1);
+    if (!row) {
+      return res.status(404).json({ status: "error", message: "Project not found" });
+    }
+    return res.json({ status: "success", data: publicProject(await markStale(row)) });
+  } catch (error) {
+    if (error.message === "Invalid project ID") {
+      return res.status(400).json({ status: "error", message: error.message });
+    }
+    console.error("Failed to load deployment", { error: error.message });
+    return res.status(500).json({ status: "error", message: "Project could not be loaded" });
+  }
+}
+
+async function deleteProject(req, res) {
+  try {
+    const id = assertProjectId(req.params.id);
+    const [ownedProject] = await db
+      .select({
+        id: project.id,
+        status: project.status,
+        distributionId: project.cloudfrontDistributionId,
+      })
+      .from(project)
+      .where(and(eq(project.id, id), eq(project.userId, req.auth.userId)))
+      .limit(1);
+    if (!ownedProject) {
+      return res.status(404).json({ status: "error", message: "Project not found" });
+    }
+    if (!DELETABLE_STATUSES.has(ownedProject.status)) {
+      return res.status(409).json({
+        status: "error",
+        message: "Wait for the active build to finish before deleting it",
+      });
+    }
+    await deleteProjectFiles(id);
+    if (ownedProject.distributionId) {
+      await db
+        .update(project)
+        .set({
+          status: "deleting",
+          deletionRequestedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(project.id, id), eq(project.userId, req.auth.userId)));
+      await disableDistribution(ownedProject.distributionId);
+      return res.status(202).json({
+        status: "success",
+        data: { id, deletionPending: true },
+      });
+    }
+    const [deleted] = await db
       .delete(project)
-      .where(eq(project.id, id))
-      .returning();
-
-    if (!deletedProject) {
-      return res.status(404).json({
-        status: "error",
-        message: "Project not found",
-      });
-    }
-
-    return res.json({
-      status: "success",
-      message: "Project deleted successfully",
-      data: deletedProject,
-    });
+      .where(and(eq(project.id, id), eq(project.userId, req.auth.userId)))
+      .returning({ id: project.id });
+    if (!deleted) return res.status(404).json({ status: "error", message: "Project not found" });
+    return res.json({ status: "success", data: deleted });
   } catch (error) {
-    console.error("Error deleting project:", error);
-    return res.status(500).json({
+    if (error.message === "Invalid project ID") {
+      return res.status(400).json({ status: "error", message: error.message });
+    }
+    console.error("Failed to delete deployment", { error: error.message });
+    return res.status(503).json({ status: "error", message: "Project files could not be deleted. Try again." });
+  }
+}
+
+async function receiveBuildLog(req, res) {
+  const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+  const status = req.body?.status;
+  if (!message || message.length > 10_000) {
+    return res.status(400).json({ status: "error", message: "A valid log message is required" });
+  }
+  if (status && !new Set(["building", "deployed", "failed"]).has(status)) {
+    return res.status(400).json({ status: "error", message: "Invalid build status" });
+  }
+
+  const [row] = await db
+    .select()
+    .from(project)
+    .where(eq(project.id, req.params.id))
+    .limit(1);
+  if (!row || row.status === "deleting") {
+    return res.status(404).json({ status: "error", message: "Build not found" });
+  }
+
+  const update = appendBuildEvent(row, { message, status });
+  await db.update(project).set(update).where(eq(project.id, row.id));
+
+  if (status === "deployed") {
+    const distribution = await ensureDistribution(row.id);
+    await db
+      .update(project)
+      .set({
+        cloudfrontDistributionId: distribution.id,
+        cloudfrontDomainName: distribution.domainName,
+        deployUrl: `https://${distribution.domainName}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(project.id, row.id));
+  }
+  return res.status(202).json({ status: "accepted" });
+}
+
+async function createUploadUrl(req, res) {
+  const filePath = typeof req.body?.path === "string" ? req.body.path : "";
+  const contentType =
+    typeof req.body?.contentType === "string" ? req.body.contentType : "";
+  const size = Number(req.body?.size);
+  const segments = filePath.split("/");
+  const validPath =
+    filePath.length > 0 &&
+    filePath.length <= 512 &&
+    !filePath.startsWith("/") &&
+    !filePath.includes("\\") &&
+    segments.every((segment) => segment && segment !== "." && segment !== "..");
+
+  if (
+    !validPath ||
+    !/^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/.test(contentType) ||
+    !Number.isInteger(size) ||
+    size < 0 ||
+    size > 25 * 1024 * 1024
+  ) {
+    return res.status(400).json({ status: "error", message: "Invalid upload request" });
+  }
+
+  const [activeProject] = await db
+    .select({ id: project.id, status: project.status })
+    .from(project)
+    .where(eq(project.id, req.params.id))
+    .limit(1);
+  if (!activeProject || !["queued", "building"].includes(activeProject.status)) {
+    return res.status(409).json({
       status: "error",
-      message: "Failed to delete project",
-      error: error.message,
+      message: "This build no longer accepts files",
     });
   }
-};
+
+  const uploadUrl = await createProjectUploadUrl(req.params.id, {
+    path: filePath,
+    contentType,
+    size,
+  });
+  return res.json({ status: "success", data: { uploadUrl } });
+}
+
+async function reconcileDeployments() {
+  const rows = await db
+    .select()
+    .from(project)
+    .where(inArray(project.status, ["publishing", "deleting"]))
+    .limit(100);
+
+  for (const row of rows) {
+    try {
+      if (row.status === "publishing") {
+        const distribution = row.cloudfrontDistributionId
+          ? await getDistribution(row.cloudfrontDistributionId)
+          : await ensureDistribution(row.id);
+        if (!row.cloudfrontDistributionId) {
+          await db
+            .update(project)
+            .set({
+              cloudfrontDistributionId: distribution.id,
+              cloudfrontDomainName: distribution.domainName,
+              deployUrl: `https://${distribution.domainName}`,
+              updatedAt: new Date(),
+            })
+            .where(eq(project.id, row.id));
+        }
+        if (distribution.status === "Deployed" && distribution.enabled) {
+          await db
+            .update(project)
+            .set({
+              status: "deployed",
+              deployedAt: new Date(),
+              updatedAt: new Date(),
+              logs: appendSystemLog(
+                row.logs,
+                "Deployment is available on the CloudFront network",
+                "deployed"
+              ),
+            })
+            .where(and(eq(project.id, row.id), eq(project.status, "publishing")));
+        }
+      } else if (row.cloudfrontDistributionId) {
+        const deleted = await deleteDisabledDistribution(
+          row.cloudfrontDistributionId
+        );
+        if (deleted) await db.delete(project).where(eq(project.id, row.id));
+      } else {
+        await db.delete(project).where(eq(project.id, row.id));
+      }
+    } catch (error) {
+      if (error.name === "NoSuchDistribution" && row.status === "deleting") {
+        await db.delete(project).where(eq(project.id, row.id));
+        continue;
+      }
+      console.error("Deployment reconciliation failed", {
+        projectId: row.id,
+        status: row.status,
+        error: error.message,
+      });
+    }
+  }
+
+  return { inspected: rows.length };
+}
 
 module.exports = {
-  healthCheck,
-  debugEcs,
   createProject,
+  createUploadUrl,
+  deleteProject,
   getAllProjects,
   getProject,
-  updateProjectStatus,
-  deleteProject,
+  healthCheck,
+  readinessCheck,
+  receiveBuildLog,
+  reconcileDeployments,
 };

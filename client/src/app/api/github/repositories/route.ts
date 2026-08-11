@@ -1,73 +1,88 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { auth } from "@/auth";
 import { db } from "@/db";
 import { account } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
 
-// Check if a repository is a React project (but NOT Next.js)
-async function isReactProject(repo: any, accessToken: string): Promise<boolean> {
-  // Only check JS/TS repositories
-  if (!repo.language || !["JavaScript", "TypeScript"].includes(repo.language)) {
-    return false;
-  }
+interface GitHubRepository {
+  id: number;
+  name: string;
+  full_name: string;
+  description: string | null;
+  html_url: string;
+  clone_url: string;
+  private: boolean;
+  fork: boolean;
+  language: string | null;
+  stargazers_count: number;
+  updated_at: string;
+  pushed_at: string;
+  default_branch: string;
+  owner: { login: string; avatar_url: string };
+}
 
+const githubHeaders = (accessToken: string) => ({
+  Authorization: `Bearer ${accessToken}`,
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+  "User-Agent": "EzDeploy",
+});
+
+async function hasStaticBuild(repo: GitHubRepository, accessToken: string) {
   try {
-    const packageResponse = await fetch(
+    const response = await fetch(
       `https://api.github.com/repos/${repo.full_name}/contents/package.json`,
       {
-        headers: {
-          Authorization: `token ${accessToken}`,
-          Accept: "application/vnd.github.v3+json",
-          "User-Agent": "EzDeploy-App",
-        },
+        headers: githubHeaders(accessToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
       }
     );
-
-    if (!packageResponse.ok) {
-      return false;
-    }
-
-    const packageData = await packageResponse.json();
-    const packageContent = JSON.parse(
-      Buffer.from(packageData.content, "base64").toString("utf-8")
+    if (!response.ok) return false;
+    const file = await response.json();
+    if (typeof file.content !== "string") return false;
+    const packageJson = JSON.parse(
+      Buffer.from(file.content, "base64").toString("utf8")
     );
-
     const dependencies = {
-      ...packageContent.dependencies,
-      ...packageContent.devDependencies,
-    };    // Exclude Next.js projects
-    if (dependencies.next || dependencies["@next/core"]) {
-      return false;
-    }
-
-    // Check if it's a React project
-    return !!(
-      dependencies.react ||
-      dependencies["@types/react"] ||
-      dependencies["create-react-app"] ||
-      (dependencies.vite && (dependencies["@vitejs/plugin-react"] || dependencies["@vitejs/plugin-react-swc"]))
-    );
-  } catch (error) {
-    console.log(`Could not check package.json for ${repo.full_name}:`, error);
+      ...packageJson.dependencies,
+      ...packageJson.devDependencies,
+    };
+    return Boolean(packageJson.scripts?.build) && !dependencies.next;
+  } catch {
     return false;
   }
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    // Get the current session
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+async function filterWithConcurrency(
+  repositories: GitHubRepository[],
+  accessToken: string,
+  concurrency = 5
+) {
+  const results: GitHubRepository[] = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < repositories.length) {
+      const repository = repositories[cursor++];
+      if (await hasStaticBuild(repository, accessToken)) results.push(repository);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, repositories.length) }, worker)
+  );
+  return results;
+}
 
+export async function GET() {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
-    // Get the GitHub access token
-    const gitHubAccount = await db
-      .select()
+    const [githubAccount] = await db
+      .select({ accessToken: account.accessToken })
       .from(account)
       .where(
         and(
@@ -76,72 +91,65 @@ export async function GET(request: NextRequest) {
         )
       )
       .limit(1);
-
-    if (!gitHubAccount.length || !gitHubAccount[0].accessToken) {
+    if (!githubAccount?.accessToken) {
       return NextResponse.json(
-        {
-          error: "GitHub access token not found. Please connect your GitHub account.",
-        },
+        { error: "Connect GitHub to browse your repositories" },
         { status: 404 }
       );
     }
 
-    const accessToken = gitHubAccount[0].accessToken;
-
-    // Fetch repositories from GitHub API
     const response = await fetch(
-      "https://api.github.com/user/repos?sort=updated&per_page=100",
+      "https://api.github.com/user/repos?visibility=public&affiliation=owner,collaborator&sort=pushed&per_page=50",
       {
-        headers: {
-          Authorization: `token ${accessToken}`,
-          Accept: "application/vnd.github.v3+json",
-          "User-Agent": "EzDeploy-App",
-        },
+        headers: githubHeaders(githubAccount.accessToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       }
     );
-
     if (!response.ok) {
-      console.error("GitHub API error:", response.status, response.statusText);
       return NextResponse.json(
-        { error: "Failed to fetch repositories from GitHub" },
-        { status: response.status }
+        { error: "GitHub repositories could not be loaded" },
+        { status: response.status === 401 ? 401 : 502 }
       );
     }
 
-    const repos = await response.json();
+    const repositories = (await response.json()) as GitHubRepository[];
+    const deployable = await filterWithConcurrency(
+      repositories.filter((repository) => !repository.private),
+      githubAccount.accessToken
+    );
+    const payload = deployable
+      .sort(
+        (left, right) =>
+          new Date(right.pushed_at).getTime() - new Date(left.pushed_at).getTime()
+      )
+      .map((repository) => ({
+        id: repository.id,
+        name: repository.name,
+        full_name: repository.full_name,
+        description: repository.description,
+        html_url: repository.html_url,
+        clone_url: repository.clone_url,
+        private: false,
+        fork: repository.fork,
+        language: repository.language,
+        stargazers_count: repository.stargazers_count,
+        updated_at: repository.updated_at,
+        pushed_at: repository.pushed_at,
+        default_branch: repository.default_branch,
+        owner: repository.owner,
+      }));
 
-    // Filter for React projects (excluding Next.js)
-    const reactRepos = [];
-    for (const repo of repos) {
-      if (await isReactProject(repo, accessToken)) {
-        reactRepos.push({
-          id: repo.id,
-          name: repo.name,
-          full_name: repo.full_name,
-          description: repo.description,
-          html_url: repo.html_url,
-          clone_url: repo.clone_url,
-          ssh_url: repo.ssh_url,
-          private: repo.private,
-          fork: repo.fork,
-          language: repo.language,
-          stargazers_count: repo.stargazers_count,
-          updated_at: repo.updated_at,
-          pushed_at: repo.pushed_at,
-          default_branch: repo.default_branch,
-          owner: {
-            login: repo.owner.login,
-            avatar_url: repo.owner.avatar_url,
-          },
-        });
-      }
-    }
-
-    return NextResponse.json({ repositories: reactRepos });
-  } catch (error) {
-    console.error("Error fetching GitHub repositories:", error);
     return NextResponse.json(
-      { error: "Internal server error" },
+      { repositories: payload },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
+  } catch (error) {
+    console.error("GitHub repository lookup failed", {
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    return NextResponse.json(
+      { error: "GitHub repositories could not be loaded" },
       { status: 500 }
     );
   }

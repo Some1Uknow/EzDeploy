@@ -1,0 +1,5 @@
+aws_region         = "ap-south-1"
+environment        = "beta"
+builder_image_tag  = "beta"
+monthly_budget_usd = 10
+budget_email       = "you@example.com"
