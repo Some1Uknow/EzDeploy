@@ -42,6 +42,22 @@ a { text-underline-offset: 0.2em; }
 .skip-link:focus { top: 1rem; }
 .tabular { font-variant-numeric: tabular-nums; }
 
+@keyframes deployment-phase-scan {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(205%); }
+}
+@keyframes deployment-live-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@keyframes deployment-log-arrival {
+  from { opacity: 0.3; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+.deployment-phase-signal { animation: deployment-phase-scan 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+.deployment-live-dot, .deployment-current-dot { animation: deployment-live-pulse 1.6s ease-in-out infinite; }
+.deployment-log-entry { animation: deployment-log-arrival 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

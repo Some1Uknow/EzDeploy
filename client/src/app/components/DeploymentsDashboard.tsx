@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ExternalLink, GitBranch, RefreshCw, Trash2 } from "lucide-react";
 import { config } from "@/lib/config";
 import { mapStatus, type Project } from "@/lib/api";
+import { deploymentLogMessage } from "@/lib/deployment-progress";
 import { useProjects } from "@/lib/hooks/useProjects";
+import DeploymentProgress from "./DeploymentProgress";
 import StatusBadge from "./StatusBadge";
 
 interface Props { onNewDeployment: () => void }
@@ -29,6 +31,7 @@ export default function DeploymentsDashboard({ onNewDeployment }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const activeIds = useMemo(
     () => projects.filter((project) => ["queued", "building", "publishing"].includes(project.status)).map((project) => project.id),
     [projects]
@@ -40,6 +43,17 @@ export default function DeploymentsDashboard({ onNewDeployment }: Props) {
     const interval = window.setInterval(() => void refetch(), config.deploymentPollInterval);
     return () => window.clearInterval(interval);
   }, [activeKey, refetch]);
+
+  useEffect(() => {
+    if (!activeIds.length) return;
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(interval);
+  }, [activeKey]);
+
+  useEffect(() => {
+    if (activeIds.length && expanded === null) setExpanded(activeIds[0]);
+  }, [activeKey]);
 
   async function remove(project: Project) {
     setActionError("");
@@ -70,9 +84,10 @@ export default function DeploymentsDashboard({ onNewDeployment }: Props) {
       {projects.map((project) => {
         const status = mapStatus(project.status);
         const active = ["queued", "pending", "publishing", "deleting"].includes(status);
+        const inProgress = ["queued", "building", "publishing"].includes(project.status);
         const entries = project.logs;
         return (
-          <article key={project.id} className="overflow-hidden rounded-[0.55rem] border border-[#d9d6cd] bg-[#fbfaf6]">
+          <article key={project.id} aria-busy={inProgress} className={`overflow-hidden rounded-[0.55rem] border bg-[#fbfaf6] ${inProgress ? "border-[#bcb8ae]" : "border-[#d9d6cd]"}`}>
             <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-3"><h3 className="truncate font-semibold tracking-[-0.02em]">{project.name}</h3><StatusBadge status={status} /></div>
@@ -84,12 +99,13 @@ export default function DeploymentsDashboard({ onNewDeployment }: Props) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {project.deployUrl && status === "success" && <a href={project.deployUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-[0.35rem] bg-[#1d211c] px-3 py-2 text-xs font-medium text-white">Open site <ExternalLink className="size-3.5" /></a>}
-                {entries.length > 0 && <button onClick={() => setExpanded(expanded === project.id ? null : project.id)} aria-expanded={expanded === project.id} className="inline-flex items-center gap-1.5 rounded-[0.35rem] border border-[#c9c5bb] px-3 py-2 text-xs font-medium"><ChevronDown className={`size-3.5 ${expanded === project.id ? "rotate-180" : ""}`} />Logs</button>}
+                {entries.length > 0 && <button onClick={() => setExpanded(expanded === project.id ? null : project.id)} aria-expanded={expanded === project.id} aria-controls={`deployment-logs-${project.id}`} className="inline-flex items-center gap-1.5 rounded-[0.35rem] border border-[#c9c5bb] px-3 py-2 text-xs font-medium"><ChevronDown className={`size-3.5 ${expanded === project.id ? "rotate-180" : ""}`} />{inProgress ? "Live output" : "Build output"}</button>}
                 {!active && confirmDelete !== project.id && <button onClick={() => setConfirmDelete(project.id)} aria-label={`Delete ${project.name}`} className="grid size-8 place-items-center rounded-[0.35rem] text-[#70766d] hover:bg-red-50 hover:text-red-800"><Trash2 className="size-4" /></button>}
               </div>
             </div>
+            {inProgress && <DeploymentProgress project={project} now={now} pollInterval={config.deploymentPollInterval} />}
             {confirmDelete === project.id && <div className="flex flex-col gap-3 border-t border-red-200 bg-red-50 px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"><p className="text-red-900">Delete this deployment and its published files? This cannot be undone.</p><div className="flex gap-2"><button onClick={() => setConfirmDelete(null)} className="px-3 py-2 font-medium text-red-900">Cancel</button><button onClick={() => void remove(project)} disabled={deleting === project.id} className="rounded-[0.35rem] bg-red-900 px-3 py-2 font-medium text-white disabled:opacity-50">{deleting === project.id ? "Deleting" : "Delete"}</button></div></div>}
-            {expanded === project.id && <div className="border-t border-[#d9d6cd] bg-[#1d211c] p-5 font-mono text-xs leading-6 text-white/70"><div className="max-h-64 overflow-auto" aria-live="polite">{entries.map((entry, index) => <p key={`${entry.timestamp}-${index}`}><time className="mr-3 text-white/30">{new Date(entry.timestamp).toLocaleTimeString()}</time>{entry.message}</p>)}</div></div>}
+            {expanded === project.id && <div id={`deployment-logs-${project.id}`} className="border-t border-[#d9d6cd] bg-[#1d211c] p-5 font-mono text-xs leading-6 text-white/70"><div className="mb-3 flex items-center justify-between gap-4 text-[10px] uppercase tracking-[0.1em] text-white/40"><span>{inProgress ? "Live build output" : "Build output"}</span><span>{entries.length} {entries.length === 1 ? "event" : "events"}</span></div><div className="max-h-72 overflow-auto" role="log" aria-live="polite" aria-relevant="additions">{entries.map((entry, index) => <p key={`${entry.timestamp}-${index}`} className={index === entries.length - 1 && inProgress ? "deployment-log-entry text-white" : ""}><time className="mr-3 text-white/30">{new Date(entry.timestamp).toLocaleTimeString()}</time>{deploymentLogMessage(entry.message)}</p>)}</div></div>}
           </article>
         );
       })}

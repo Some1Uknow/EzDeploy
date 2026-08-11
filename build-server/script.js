@@ -169,7 +169,7 @@ async function main() {
     await run("npm", ["run", "build"]);
     const buildDirectory = findBuildDirectory();
     await uploadBuild(buildDirectory);
-    await report("Deployment is ready", "deployed");
+    await report("Build files uploaded; configuring CloudFront", "deployed");
     await callbackQueue;
   } catch (error) {
     await report(error.message || "Build failed", "failed");
