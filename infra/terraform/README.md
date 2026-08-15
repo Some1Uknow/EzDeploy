@@ -9,7 +9,7 @@ The original maintained beta plan contained **39 additions, 0 changes, and 0 del
 - one VPC, internet gateway, two public subnets, one route table, and one outbound-only security group;
 - one private encrypted S3 artifact bucket and its CloudFront-only bucket policy;
 - one ECR repository, ECS cluster, ARM64 Fargate task definition, and execution role;
-- one Lambda function, HTTP API Gateway, scheduled reconciler, and their narrow runtime roles;
+- one Lambda function, HTTP API Gateway, and an hourly recovery reconciler; active deployments reconcile through dashboard reads so Neon can scale to zero while EzDeploy is idle;
 - one Secrets Manager secret container, one OAC, one cache policy, three short-retention log groups, and one AWS Budget.
 
 Do not plan or apply with a root or bootstrap profile. Create or select a temporary, dedicated provisioning identity first, then set `AWS_PROFILE` to that identity. Always generate a new saved plan from the current configuration; never reuse the historical beta plan files.

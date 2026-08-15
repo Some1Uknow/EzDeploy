@@ -191,8 +191,8 @@ resource "aws_lambda_permission" "api_gateway" {
 
 resource "aws_cloudwatch_event_rule" "reconciler" {
   name                = "ezdeploy-${var.environment}-reconciler"
-  description         = "Completes CloudFront publishing and safe deletion workflows"
-  schedule_expression = "rate(2 minutes)"
+  description         = "Hourly recovery for CloudFront publishing and deletion workflows"
+  schedule_expression = "rate(1 hour)"
 }
 
 resource "aws_cloudwatch_event_target" "reconciler" {

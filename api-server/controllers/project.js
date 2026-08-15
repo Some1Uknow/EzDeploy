@@ -303,7 +303,14 @@ async function getAllProjects(req, res) {
       )
       .orderBy(desc(project.createdAt))
       .limit(100);
-    const currentRows = await Promise.all(rows.map(markStale));
+    const currentRows = await Promise.all(
+      rows.map(async (row) => {
+        const current = await markStale(row);
+        return current.status === "publishing"
+          ? tryReconcileDeployment(current)
+          : current;
+      })
+    );
     return res.json({ status: "success", data: currentRows.map(publicProject) });
   } catch (error) {
     console.error("Failed to list deployments", { error: error.message });
@@ -325,7 +332,11 @@ async function getProject(req, res) {
     if (!row) {
       return res.status(404).json({ status: "error", message: "Project not found" });
     }
-    return res.json({ status: "success", data: publicProject(await markStale(row)) });
+    const current = await markStale(row);
+    const reconciled = current.status === "publishing"
+      ? await tryReconcileDeployment(current)
+      : current;
+    return res.json({ status: "success", data: publicProject(reconciled) });
   } catch (error) {
     if (error.message === "Invalid project ID") {
       return res.status(400).json({ status: "error", message: error.message });
@@ -467,6 +478,76 @@ async function createUploadUrl(req, res) {
   return res.json({ status: "success", data: { uploadUrl } });
 }
 
+async function reconcileDeployment(row) {
+  if (row.status === "publishing") {
+    const distribution = row.cloudfrontDistributionId
+      ? await getDistribution(row.cloudfrontDistributionId)
+      : await ensureDistribution(row.id);
+    const distributionFields = {
+      cloudfrontDistributionId: distribution.id,
+      cloudfrontDomainName: distribution.domainName,
+      deployUrl: `https://${distribution.domainName}`,
+    };
+
+    if (!row.cloudfrontDistributionId) {
+      await db
+        .update(project)
+        .set({ ...distributionFields, updatedAt: new Date() })
+        .where(eq(project.id, row.id));
+    }
+
+    if (distribution.status === "Deployed" && distribution.enabled) {
+      const deployedAt = new Date();
+      const logs = appendSystemLog(
+        row.logs,
+        "Deployment is available on the CloudFront network",
+        "deployed"
+      );
+      await db
+        .update(project)
+        .set({
+          ...distributionFields,
+          status: "deployed",
+          deployedAt,
+          updatedAt: deployedAt,
+          logs,
+        })
+        .where(and(eq(project.id, row.id), eq(project.status, "publishing")));
+      return {
+        ...row,
+        ...distributionFields,
+        status: "deployed",
+        deployedAt,
+        updatedAt: deployedAt,
+        logs,
+      };
+    }
+
+    return { ...row, ...distributionFields };
+  }
+
+  if (row.cloudfrontDistributionId) {
+    const deleted = await deleteDisabledDistribution(row.cloudfrontDistributionId);
+    if (deleted) await db.delete(project).where(eq(project.id, row.id));
+  } else {
+    await db.delete(project).where(eq(project.id, row.id));
+  }
+  return row;
+}
+
+async function tryReconcileDeployment(row) {
+  try {
+    return await reconcileDeployment(row);
+  } catch (error) {
+    console.error("Deployment reconciliation failed", {
+      projectId: row.id,
+      status: row.status,
+      error: error.message,
+    });
+    return row;
+  }
+}
+
 async function reconcileDeployments() {
   const rows = await db
     .select()
@@ -476,44 +557,7 @@ async function reconcileDeployments() {
 
   for (const row of rows) {
     try {
-      if (row.status === "publishing") {
-        const distribution = row.cloudfrontDistributionId
-          ? await getDistribution(row.cloudfrontDistributionId)
-          : await ensureDistribution(row.id);
-        if (!row.cloudfrontDistributionId) {
-          await db
-            .update(project)
-            .set({
-              cloudfrontDistributionId: distribution.id,
-              cloudfrontDomainName: distribution.domainName,
-              deployUrl: `https://${distribution.domainName}`,
-              updatedAt: new Date(),
-            })
-            .where(eq(project.id, row.id));
-        }
-        if (distribution.status === "Deployed" && distribution.enabled) {
-          await db
-            .update(project)
-            .set({
-              status: "deployed",
-              deployedAt: new Date(),
-              updatedAt: new Date(),
-              logs: appendSystemLog(
-                row.logs,
-                "Deployment is available on the CloudFront network",
-                "deployed"
-              ),
-            })
-            .where(and(eq(project.id, row.id), eq(project.status, "publishing")));
-        }
-      } else if (row.cloudfrontDistributionId) {
-        const deleted = await deleteDisabledDistribution(
-          row.cloudfrontDistributionId
-        );
-        if (deleted) await db.delete(project).where(eq(project.id, row.id));
-      } else {
-        await db.delete(project).where(eq(project.id, row.id));
-      }
+      await reconcileDeployment(row);
     } catch (error) {
       if (error.name === "NoSuchDistribution" && row.status === "deleting") {
         await db.delete(project).where(eq(project.id, row.id));
